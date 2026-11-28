@@ -61,7 +61,7 @@ export function shortLinkRedirect(repository: ShortLinkRepository): Router {
   const router = Router()
   router.get("/:alias", (request, response) => {
     const { destinationUrl } = getShortLink(repository, request.params.alias)
-    response.status(302).location(destinationUrl).set("Cache-Control", "no-store").end()
+    response.status(302).set("Location", destinationUrl).set("Cache-Control", "no-store").end()
   })
   return router
 }

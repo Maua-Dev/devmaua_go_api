@@ -21,7 +21,7 @@ function destinationUrl(value: unknown): string {
   if (typeof value === "string" && /^https?:\/\/[^/\\]/i.test(value) && !/[\s\u0000-\u001f\u007f\\]/.test(value)) {
     const url = URL.parse(value)
     if (url && url.hostname.replace(/\.$/, "") !== "go.devmaua.com") {
-      return value
+      return /^[\x21-\x7e]+$/.test(value) ? value : url.href
     }
   }
   throw new HttpError(400, "Informe uma URL de destino externa com HTTP ou HTTPS.")

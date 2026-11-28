@@ -206,3 +206,11 @@ test("rejects invalid input with the JSON error envelope", async () => {
     messages: [], isSuccess: false, result: null,
   })
 })
+
+test("uses the same serialized destination in JSON and the redirect header", async () => {
+  const created = await create("cafe", "https://münich.example/café")
+  expect(created.status).toBe(201)
+  const { result } = await created.json()
+  expect(result.destinationUrl).toBe("https://xn--mnich-kva.example/caf%C3%A9")
+  expect((await request("/cafe")).headers.get("location")).toBe(result.destinationUrl)
+})
