@@ -1,34 +1,39 @@
-import type { ShortLinkRepository } from "@/features/short-links/interfaces/short-link-repository"
+import type {
+  ReplaceShortLinkResult,
+  ShortLinkRepository,
+} from "@/features/short-links/interfaces/short-link-repository"
 import type { ShortLink } from "@/features/short-links/models/short-link"
 
 export class InMemoryShortLinkRepository implements ShortLinkRepository {
   private readonly links = new Map<string, ShortLink>()
 
-  find(alias: string): ShortLink | undefined {
+  async find(alias: string): Promise<ShortLink | undefined> {
     return this.links.get(alias)
   }
 
-  list(): ShortLink[] {
+  async list(): Promise<ShortLink[]> {
     return [...this.links.values()]
   }
 
-  insert(link: ShortLink): boolean {
+  async insert(link: ShortLink): Promise<boolean> {
     if (this.links.has(link.alias)) return false
     this.links.set(link.alias, link)
     return true
   }
 
-  replace(link: ShortLink, alias: string): "updated" | "conflict" | "missing" {
-    if (!this.links.has(alias)) return "missing"
-    if (alias !== link.alias) {
+  async replace(link: ShortLink, previous: ShortLink): Promise<ReplaceShortLinkResult> {
+    const current = this.links.get(previous.alias)
+    if (!current) return "missing"
+    if (current !== previous) return "changed"
+    if (previous.alias !== link.alias) {
       if (this.links.has(link.alias)) return "conflict"
-      this.links.delete(alias)
+      this.links.delete(previous.alias)
     }
     this.links.set(link.alias, link)
     return "updated"
   }
 
-  remove(alias: string): boolean {
+  async remove(alias: string): Promise<boolean> {
     return this.links.delete(alias)
   }
 }

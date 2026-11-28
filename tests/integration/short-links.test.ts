@@ -56,7 +56,7 @@ test("redirects publicly without a body or cache and follows destination edits",
   const missing = await request("/form")
   expect(missing.status).toBe(404)
   expect(await missing.json()).toEqual({
-    errorMessages: ["Link curto não encontrado."],
+    errorMessages: ["Link curto não encontrado"],
     messages: [],
     isSuccess: false,
     result: null,
@@ -79,11 +79,9 @@ test("redirects publicly without a body or cache and follows destination edits",
   expect((await request("/form")).headers.get("location")).toBe("http://example.org/new")
 })
 
-test("requires a valid access token on every administrative route", async () => {
+test("requires a valid access token to create, update, or delete short links", async () => {
   const routes = [
     ["POST", "/api/links"],
-    ["GET", "/api/links"],
-    ["GET", "/api/links/search?q=form"],
     ["PATCH", "/api/links/form"],
     ["DELETE", "/api/links/form"],
   ]
@@ -201,7 +199,7 @@ test("generates an eight-character alias and defaults the description to null", 
   })
 })
 
-test("paginates after sorting and filtering short links", async () => {
+test("lists and searches publicly with sorting and pagination", async () => {
   const endpoint = "/api/links"
   for (let index = 0; index < 101; index++) {
     expect((await create(`form-${String(index).padStart(3, "0")}`)).status).toBe(201)
@@ -211,7 +209,7 @@ test("paginates after sorting and filtering short links", async () => {
   now += 1000
   setSystemTime(now)
   await request(`${endpoint}/form-100`, "PATCH", "editor", { description: "recent" })
-  const firstPage = await request(endpoint, "GET", "editor")
+  const firstPage = await request(endpoint)
   expect(firstPage.status).toBe(200)
   const { result: first } = await firstPage.json()
   expect(first.page).toBe(1)
@@ -221,22 +219,22 @@ test("paginates after sorting and filtering short links", async () => {
   expect(first.items[1].alias).toBe("form-000")
   expect(first.items[99].alias).toBe("form-098")
 
-  const second = await request(`${endpoint}/search?q=%20ORM-%20&page=2`, "GET", "editor")
+  const second = await request(`${endpoint}/search?q=%20ORM-%20&page=2`)
   expect(second.status).toBe(200)
   expect((await second.json()).result).toEqual({
     page: 2,
     hasNextPage: false,
     items: [expect.objectContaining({ alias: "form-099" })],
   })
-  const empty = await request(`${endpoint}?page=3`, "GET", "editor")
+  const empty = await request(`${endpoint}?page=3`)
   expect((await empty.json()).result).toEqual({ items: [], page: 3, hasNextPage: false })
 
-  const exact = await request(`${endpoint}/search?q=form-055`, "GET", "editor")
+  const exact = await request(`${endpoint}/search?q=form-055`)
   expect((await exact.json()).result.items).toEqual([
     expect.objectContaining({ alias: "form-055" }),
   ])
   for (const query of ["?page=0", "?page=1.5", "?page=1&page=2", "/search", "/search?q=%20"]) {
-    expect((await request(endpoint + query, "GET", "editor")).status).toBe(400)
+    expect((await request(endpoint + query)).status).toBe(400)
   }
 })
 
@@ -244,7 +242,7 @@ test("rejects invalid input with the JSON error envelope", async () => {
   const response = await create("INVALID", "https://go.devmaua.com/form")
   expect(response.status).toBe(400)
   expect(await response.json()).toEqual({
-    errorMessages: ["Informe uma URL de destino externa com HTTP ou HTTPS."],
+    errorMessages: ["Informe uma URL de destino externa com HTTP ou HTTPS"],
     messages: [],
     isSuccess: false,
     result: null,

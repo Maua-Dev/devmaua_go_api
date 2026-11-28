@@ -11,7 +11,7 @@ export function authenticate(verifier: TokenVerifier): RequestHandler {
       response
         .status(401)
         .set("WWW-Authenticate", "Bearer")
-        .json(failure("Token de acesso ausente."))
+        .json(failure("Token de acesso ausente"))
       return
     }
 
@@ -22,7 +22,7 @@ export function authenticate(verifier: TokenVerifier): RequestHandler {
       response
         .status(401)
         .set("WWW-Authenticate", "Bearer")
-        .json(failure("Token de acesso inválido."))
+        .json(failure("Token de acesso inválido"))
       return
     }
 

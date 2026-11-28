@@ -4,15 +4,20 @@
   "type": "module",
   "scripts": {
     "start": "bun src/server.ts",
+    "build:lambda": "bun build ./src/lambda.ts --target=node --format=cjs --outfile dist/lambda.cjs",
     "test": "bun test",
+    "test:lambda": "bun run build:lambda && node --test tests/integration/lambda.node.cjs",
     "typecheck": "tsc --noEmit",
     "lint": "biome lint --error-on-warnings src tests",
     "format": "prettier --write src tests *.json .prettierrc.json README.md",
     "format:check": "prettier --check src tests *.json .prettierrc.json README.md"
   },
   "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1179.0",
+    "@aws-sdk/lib-dynamodb": "^3.1179.0",
+    "express": "^5.1.0",
     "jose": "^6.2.3",
-    "express": "^5.1.0"
+    "serverless-http": "^4.0.0"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",

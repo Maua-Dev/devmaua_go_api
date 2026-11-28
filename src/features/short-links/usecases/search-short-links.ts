@@ -4,10 +4,11 @@ import type { ShortLinkRepository } from "@/features/short-links/interfaces/shor
 import { paginateShortLinks } from "@/features/short-links/usecases/paginate-short-links"
 import { Output } from "@/shared/dtos/output"
 
-export function searchShortLinks(
+export async function searchShortLinks(
   request: SearchShortLinksRequest,
   repository: ShortLinkRepository,
-): Output<PaginatedShortLinksResponse> {
-  const matches = repository.list().filter(link => link.alias.includes(request.query))
+): Promise<Output<PaginatedShortLinksResponse>> {
+  const links = await repository.list()
+  const matches = links.filter(link => link.alias.includes(request.query))
   return Output.succeeded(paginateShortLinks(matches, request.page))
 }

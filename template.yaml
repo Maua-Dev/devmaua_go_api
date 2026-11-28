@@ -1,0 +1,55 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+
+Parameters:
+  CognitoUserPoolId:
+    Type: String
+    AllowedPattern: "[a-z0-9-]+_[a-zA-Z0-9]+"
+  CognitoClientId:
+    Type: String
+    MinLength: 1
+
+Resources:
+  ShortLinksTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: alias
+          AttributeType: S
+      KeySchema:
+        - AttributeName: alias
+          KeyType: HASH
+
+  ShortLinksFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: nodejs24.x
+      Handler: lambda.handler
+      CodeUri: dist/
+      Timeout: 10
+      MemorySize: 256
+      Environment:
+        Variables:
+          STAGE: PROD
+          DYNAMODB_TABLE_NAME: !Ref ShortLinksTable
+          COGNITO_USER_POOL_ID: !Ref CognitoUserPoolId
+          COGNITO_CLIENT_ID: !Ref CognitoClientId
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:Scan
+                - dynamodb:PutItem
+                - dynamodb:DeleteItem
+              Resource: !GetAtt ShortLinksTable.Arn
+      Events:
+        Http:
+          Type: HttpApi
+
+Outputs:
+  ApiUrl:
+    Value: !Sub "https://${ServerlessHttpApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}"

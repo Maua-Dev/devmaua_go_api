@@ -1,14 +1,12 @@
-import { createApp } from "@/app"
-import { InMemoryShortLinkRepository } from "@/features/short-links/repositories/in-memory-short-link.repository"
-import { CognitoTokenVerifier } from "@/shared/auth/services/cognito-token-verifier"
+import { createAppForStage } from "@/app"
 
 const port = Number(process.env.PORT ?? 3000)
-const app = createApp(
-  new InMemoryShortLinkRepository(),
-  new CognitoTokenVerifier(
-    process.env.COGNITO_USER_POOL_ID ?? "",
-    process.env.COGNITO_CLIENT_ID ?? "",
-  ),
-)
+const stage = process.env.STAGE
+const app = createAppForStage(stage)
 
-app.listen(port, () => console.log(`API disponível na porta ${port}.`))
+const onListen = () => console.log(`API disponível na porta ${port}.`)
+if (stage === "LOCAL") {
+  app.listen(port, "127.0.0.1", onListen)
+} else {
+  app.listen(port, onListen)
+}

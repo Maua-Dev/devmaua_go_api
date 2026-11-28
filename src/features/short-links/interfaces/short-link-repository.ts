@@ -1,11 +1,13 @@
 import type { ShortLink } from "@/features/short-links/models/short-link"
 
+export type ReplaceShortLinkResult = "updated" | "conflict" | "missing" | "changed"
+
 export interface ShortLinkRepository {
-  find(alias: string): ShortLink | undefined
-  list(): ShortLink[]
+  find(alias: string): Promise<ShortLink | undefined>
+  list(): Promise<ShortLink[]>
   // Check and insert in one operation. Return false on conflict.
-  insert(link: ShortLink): boolean
-  // Check the new alias and replace atomically. Preserve the original on conflict.
-  replace(link: ShortLink, alias: string): "updated" | "conflict" | "missing"
-  remove(alias: string): boolean
+  insert(link: ShortLink): Promise<boolean>
+  // Replace this version atomically. Preserve the original on conflict.
+  replace(link: ShortLink, previous: ShortLink): Promise<ReplaceShortLinkResult>
+  remove(alias: string): Promise<boolean>
 }

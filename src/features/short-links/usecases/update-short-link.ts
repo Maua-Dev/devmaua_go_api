@@ -4,13 +4,13 @@ import type { ShortLink } from "@/features/short-links/models/short-link"
 import { getShortLink } from "@/features/short-links/usecases/get-short-link"
 import { Output } from "@/shared/dtos/output"
 
-export function updateShortLink(
+export async function updateShortLink(
   request: UpdateShortLinkRequest,
   repository: ShortLinkRepository,
   alias: string,
   subject: string,
-): Output<ShortLink> {
-  const output = getShortLink(repository, alias)
+): Promise<Output<ShortLink>> {
+  const output = await getShortLink(repository, alias)
   if (!output.isSuccess) return output
 
   const current = output.value
@@ -24,8 +24,9 @@ export function updateShortLink(
 
   next.updatedAt = new Date().toISOString()
   next.updatedBy = subject
-  const result = repository.replace(next, alias)
-  if (result === "conflict") return Output.failed(409, "Este alias já está em uso.")
-  if (result === "missing") return Output.failed(404, "Link curto não encontrado.")
+  const result = await repository.replace(next, current)
+  if (result === "conflict") return Output.failed(409, "Este alias já está em uso")
+  if (result === "missing") return Output.failed(404, "Link curto não encontrado")
+  if (result === "changed") return Output.failed(409, "O link curto foi alterado. Tente novamente")
   return Output.succeeded(next)
 }

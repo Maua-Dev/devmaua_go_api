@@ -4,7 +4,7 @@ import type { UpdateShortLinkRequest } from "@/features/short-links/dtos/update-
 
 function fields(body: unknown): Record<string, unknown> {
   if (body === null || typeof body !== "object" || Array.isArray(body)) {
-    throw new HttpError(400, "Envie um objeto JSON.")
+    throw new HttpError(400, "Envie um objeto JSON")
   }
   return body as Record<string, unknown>
 }
@@ -18,7 +18,7 @@ function alias(value: unknown): string {
   ) {
     throw new HttpError(
       400,
-      "Alias inválido. Use de 3 a 64 letras minúsculas ou dígitos, com hífens entre eles.",
+      "Alias inválido. Use de 3 a 64 letras minúsculas ou dígitos, com hífens entre eles",
     )
   }
   return value
@@ -36,13 +36,13 @@ function destinationUrl(value: unknown): string {
       return /^[\x21-\x7e]+$/.test(value) ? value : url.href
     }
   }
-  throw new HttpError(400, "Informe uma URL de destino externa com HTTP ou HTTPS.")
+  throw new HttpError(400, "Informe uma URL de destino externa com HTTP ou HTTPS")
 }
 
 function description(value: unknown): string {
   const trimmed = typeof value === "string" ? value.trim() : ""
   if (!trimmed || [...trimmed].length > 500) {
-    throw new HttpError(400, "A descrição deve ter de 1 a 500 caracteres.")
+    throw new HttpError(400, "A descrição deve ter de 1 a 500 caracteres")
   }
   return trimmed
 }
@@ -64,7 +64,7 @@ export function parseUpdateRequest(body: unknown): UpdateShortLinkRequest {
   if (Object.hasOwn(input, "description")) {
     request.description = input.description === null ? null : description(input.description)
   }
-  if (!Object.keys(request).length) throw new HttpError(400, "Informe ao menos um campo editável.")
+  if (!Object.keys(request).length) throw new HttpError(400, "Informe ao menos um campo editável")
   return request
 }
 
@@ -74,11 +74,11 @@ export function parsePage(value: unknown): number {
     const page = Number(value)
     if (Number.isSafeInteger(page) && page > 0) return page
   }
-  throw new HttpError(400, "Informe um número de página inteiro e positivo.")
+  throw new HttpError(400, "Informe um número de página inteiro e positivo")
 }
 
 export function parseSearchQuery(value: unknown): string {
   const query = typeof value === "string" ? value.trim() : ""
-  if (!query) throw new HttpError(400, "Informe um termo de busca.")
+  if (!query) throw new HttpError(400, "Informe um termo de busca")
   return query.toLowerCase()
 }

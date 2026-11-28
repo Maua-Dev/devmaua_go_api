@@ -30,11 +30,21 @@ export function shortLinkRoutes(
 ): Router {
   const router = Router()
 
+  router.get("/", async (request, response) => {
+    sendOutput(await listShortLinks({ page: parsePage(request.query.page) }, repository), response)
+  })
+
+  router.get("/search", async (request, response) => {
+    const query = parseSearchQuery(request.query.q)
+    const page = parsePage(request.query.page)
+    sendOutput(await searchShortLinks({ query, page }, repository), response)
+  })
+
   router.use(authenticate(tokenVerifier))
   router.use(json())
 
-  router.post("/", (request: Request, response: AuthResponse) => {
-    const output = createShortLink(
+  router.post("/", async (request: Request, response: AuthResponse) => {
+    const output = await createShortLink(
       parseCreateRequest(request.body),
       repository,
       response.locals.subject,
@@ -42,18 +52,8 @@ export function shortLinkRoutes(
     sendOutput(output, response)
   })
 
-  router.get("/", (request, response) => {
-    sendOutput(listShortLinks({ page: parsePage(request.query.page) }, repository), response)
-  })
-
-  router.get("/search", (request, response) => {
-    const query = parseSearchQuery(request.query.q)
-    const page = parsePage(request.query.page)
-    sendOutput(searchShortLinks({ query, page }, repository), response)
-  })
-
-  router.patch("/:alias", (request: Request<{ alias: string }>, response: AuthResponse) => {
-    const output = updateShortLink(
+  router.patch("/:alias", async (request: Request<{ alias: string }>, response: AuthResponse) => {
+    const output = await updateShortLink(
       parseUpdateRequest(request.body),
       repository,
       request.params.alias,
@@ -62,8 +62,8 @@ export function shortLinkRoutes(
     sendOutput(output, response)
   })
 
-  router.delete("/:alias", (request, response) => {
-    const output = deleteShortLink(repository, request.params.alias)
+  router.delete("/:alias", async (request, response) => {
+    const output = await deleteShortLink(repository, request.params.alias)
     if (output.isSuccess) {
       response.status(output.code).end()
     } else {
@@ -76,8 +76,8 @@ export function shortLinkRoutes(
 
 export function shortLinkRedirect(repository: ShortLinkRepository): Router {
   const router = Router()
-  router.get("/:alias", (request, response) => {
-    const output = getShortLink(repository, request.params.alias)
+  router.get("/:alias", async (request, response) => {
+    const output = await getShortLink(repository, request.params.alias)
     if (!output.isSuccess) {
       sendOutput(output, response)
       return

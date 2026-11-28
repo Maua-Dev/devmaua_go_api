@@ -14,13 +14,13 @@ test("puts a success message in messages and preserves the payload", () => {
 test("puts a failure message in errorMessages and keeps the cause internal", () => {
   const error = new Error("Internal cause")
 
-  expect(ApiResponse.from(Output.failed(409, "Este alias já está em uso.", error))).toEqual({
+  expect(ApiResponse.from(Output.failed(409, "Este alias já está em uso", error))).toEqual({
     status: 409,
     body: {
       isSuccess: false,
       result: null,
       messages: [],
-      errorMessages: ["Este alias já está em uso."],
+      errorMessages: ["Este alias já está em uso"],
     },
   })
 })

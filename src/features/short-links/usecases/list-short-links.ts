@@ -4,9 +4,9 @@ import type { ShortLinkRepository } from "@/features/short-links/interfaces/shor
 import { paginateShortLinks } from "@/features/short-links/usecases/paginate-short-links"
 import { Output } from "@/shared/dtos/output"
 
-export function listShortLinks(
+export async function listShortLinks(
   request: ListShortLinksRequest,
   repository: ShortLinkRepository,
-): Output<PaginatedShortLinksResponse> {
-  return Output.succeeded(paginateShortLinks(repository.list(), request.page))
+): Promise<Output<PaginatedShortLinksResponse>> {
+  return Output.succeeded(paginateShortLinks(await repository.list(), request.page))
 }

@@ -10,7 +10,7 @@ export class CognitoTokenVerifier implements TokenVerifier {
     private readonly clientId: string,
   ) {
     const match = /^([a-z0-9-]+)_[a-zA-Z0-9]+$/.exec(userPoolId)
-    if (!match || !clientId.trim()) throw new Error("Configuração do Cognito inválida.")
+    if (!match || !clientId.trim()) throw new Error("Configuração do Cognito inválida")
 
     const region = match[1]
     const domain = region.startsWith("cn-") ? "amazonaws.com.cn" : "amazonaws.com"
