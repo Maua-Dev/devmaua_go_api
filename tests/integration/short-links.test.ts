@@ -11,16 +11,12 @@ let now: number
 beforeEach(async () => {
   now = Date.parse("2026-01-01T00:00:00Z")
   setSystemTime(now)
-  const app = createApp(
-    new InMemoryShortLinkRepository(),
-    {
-      async verify(token) {
-        if (token !== "author" && token !== "editor") throw new Error("Invalid token")
-        return { sub: token }
-      },
+  const app = createApp(new InMemoryShortLinkRepository(), {
+    async verify(token) {
+      if (token !== "author" && token !== "editor") throw new Error("Invalid token")
+      return { sub: token }
     },
-    () => "random12",
-  )
+  })
   server = createServer(app)
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject)
@@ -32,7 +28,9 @@ beforeEach(async () => {
 afterEach(async () => {
   setSystemTime()
   if (server?.listening) {
-    await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
+    await new Promise<void>((resolve, reject) =>
+      server.close(error => (error ? reject(error) : resolve())),
+    )
   }
 })
 
@@ -41,7 +39,10 @@ function request(path: string, method = "GET", token?: string, body?: unknown) {
   if (token !== undefined) headers.set("Authorization", `Bearer ${token}`)
   if (body !== undefined) headers.set("Content-Type", "application/json")
   return fetch(baseUrl + path, {
-    method, headers, body: JSON.stringify(body), redirect: "manual",
+    method,
+    headers,
+    body: JSON.stringify(body),
+    redirect: "manual",
   })
 }
 
@@ -55,7 +56,10 @@ test("redirects publicly without a body or cache and follows destination edits",
   const missing = await request("/form")
   expect(missing.status).toBe(404)
   expect(await missing.json()).toEqual({
-    errorMessages: ["Link curto não encontrado."], messages: [], isSuccess: false, result: null,
+    errorMessages: ["Link curto não encontrado."],
+    messages: [],
+    isSuccess: false,
+    result: null,
   })
 
   expect((await create("form")).status).toBe(201)
@@ -65,9 +69,13 @@ test("redirects publicly without a body or cache and follows destination edits",
   expect(redirect.headers.get("cache-control")).toBe("no-store")
   expect(await redirect.text()).toBe("")
 
-  expect((await request("/api/links/form", "PATCH", "editor", {
-    destinationUrl: "http://example.org/new",
-  })).status).toBe(200)
+  expect(
+    (
+      await request("/api/links/form", "PATCH", "editor", {
+        destinationUrl: "http://example.org/new",
+      })
+    ).status,
+  ).toBe(200)
   expect((await request("/form")).headers.get("location")).toBe("http://example.org/new")
 })
 
@@ -91,36 +99,57 @@ test("requires a valid access token on every administrative route", async () => 
 test("uses the authenticated subject and server clock for audit metadata", async () => {
   const endpoint = "/api/links"
   const initial = await request(endpoint, "POST", "author", {
-    alias: "form", destinationUrl, description: " Formulário ",
-    createdAt: "ignored", createdBy: "ignored", updatedAt: "ignored", updatedBy: "ignored",
+    alias: "form",
+    destinationUrl,
+    description: " Formulário ",
+    createdAt: "ignored",
+    createdBy: "ignored",
+    updatedAt: "ignored",
+    updatedBy: "ignored",
   })
   expect(initial.status).toBe(201)
   const createdAt = new Date(now).toISOString()
   expect(await initial.json()).toEqual({
-    errorMessages: [], messages: [], isSuccess: true,
+    errorMessages: [],
+    messages: [],
+    isSuccess: true,
     result: {
-      alias: "form", destinationUrl, description: "Formulário",
-      createdAt, createdBy: "author", updatedAt: createdAt, updatedBy: "author",
+      alias: "form",
+      destinationUrl,
+      description: "Formulário",
+      createdAt,
+      createdBy: "author",
+      updatedAt: createdAt,
+      updatedBy: "author",
     },
   })
 
   now += 1000
   setSystemTime(now)
-  const edited = await request(endpoint + "/form", "PATCH", "editor", {
-    description: null, createdBy: "ignored", updatedBy: "ignored",
+  const edited = await request(`${endpoint}/form`, "PATCH", "editor", {
+    description: null,
+    createdBy: "ignored",
+    updatedBy: "ignored",
   })
   expect(edited.status).toBe(200)
   const updated = await edited.json()
   expect(updated.result).toEqual({
-    alias: "form", destinationUrl, description: null,
-    createdAt, createdBy: "author", updatedAt: new Date(now).toISOString(), updatedBy: "editor",
+    alias: "form",
+    destinationUrl,
+    description: null,
+    createdAt,
+    createdBy: "author",
+    updatedAt: new Date(now).toISOString(),
+    updatedBy: "editor",
   })
 
   now += 1000
   setSystemTime(now)
-  const repeated = await request(endpoint + "/form", "PATCH", "author", { description: null })
+  const repeated = await request(`${endpoint}/form`, "PATCH", "author", { description: null })
   expect(await repeated.json()).toEqual(updated)
-  expect((await request(endpoint + "/form", "PATCH", "author", { updatedAt: "ignored" })).status).toBe(400)
+  expect(
+    (await request(`${endpoint}/form`, "PATCH", "author", { updatedAt: "ignored" })).status,
+  ).toBe(400)
 })
 
 test("permits only one concurrent creation of a manual alias", async () => {
@@ -136,26 +165,29 @@ test("rejects conflicting renames atomically and releases renamed and deleted al
   await create("second", secondDestination)
 
   const endpoint = "/api/links/"
-  const conflict = await request(endpoint + "first", "PATCH", "editor", {
-    alias: "second", destinationUrl: "https://example.org/changed",
+  const conflict = await request(`${endpoint}first`, "PATCH", "editor", {
+    alias: "second",
+    destinationUrl: "https://example.org/changed",
   })
   expect(conflict.status).toBe(409)
   expect((await request("/first")).headers.get("location")).toBe(destinationUrl)
   expect((await request("/second")).headers.get("location")).toBe(secondDestination)
 
-  const renamed = await request(endpoint + "first", "PATCH", "editor", { alias: "third" })
+  const renamed = await request(`${endpoint}first`, "PATCH", "editor", { alias: "third" })
   expect(renamed.status).toBe(200)
   expect((await renamed.json()).result.alias).toBe("third")
   expect((await request("/first")).status).toBe(404)
   expect((await request("/third")).headers.get("location")).toBe(destinationUrl)
   expect((await create("first")).status).toBe(201)
 
-  const deleted = await request(endpoint + "third", "DELETE", "editor")
+  const deleted = await request(`${endpoint}third`, "DELETE", "editor")
   expect(deleted.status).toBe(204)
   expect(await deleted.text()).toBe("")
   expect((await request("/third")).status).toBe(404)
-  expect((await request(endpoint + "third", "DELETE", "editor")).status).toBe(404)
-  expect((await request(endpoint + "third", "PATCH", "editor", { description: "x" })).status).toBe(404)
+  expect((await request(`${endpoint}third`, "DELETE", "editor")).status).toBe(404)
+  expect((await request(`${endpoint}third`, "PATCH", "editor", { description: "x" })).status).toBe(
+    404,
+  )
   expect((await create("third")).status).toBe(201)
 })
 
@@ -163,7 +195,9 @@ test("generates an eight-character alias and defaults the description to null", 
   const response = await create()
   expect(response.status).toBe(201)
   expect((await response.json()).result).toMatchObject({
-    alias: "random12", description: null, destinationUrl,
+    alias: expect.stringMatching(/^[a-z0-9]{8}$/),
+    description: null,
+    destinationUrl,
   })
 })
 
@@ -176,7 +210,7 @@ test("paginates after sorting and filtering short links", async () => {
 
   now += 1000
   setSystemTime(now)
-  await request(endpoint + "/form-100", "PATCH", "editor", { description: "recent" })
+  await request(`${endpoint}/form-100`, "PATCH", "editor", { description: "recent" })
   const firstPage = await request(endpoint, "GET", "editor")
   expect(firstPage.status).toBe(200)
   const { result: first } = await firstPage.json()
@@ -187,16 +221,20 @@ test("paginates after sorting and filtering short links", async () => {
   expect(first.items[1].alias).toBe("form-000")
   expect(first.items[99].alias).toBe("form-098")
 
-  const second = await request(endpoint + "/search?q=%20ORM-%20&page=2", "GET", "editor")
+  const second = await request(`${endpoint}/search?q=%20ORM-%20&page=2`, "GET", "editor")
   expect(second.status).toBe(200)
   expect((await second.json()).result).toEqual({
-    page: 2, hasNextPage: false, items: [expect.objectContaining({ alias: "form-099" })],
+    page: 2,
+    hasNextPage: false,
+    items: [expect.objectContaining({ alias: "form-099" })],
   })
-  const empty = await request(endpoint + "?page=3", "GET", "editor")
+  const empty = await request(`${endpoint}?page=3`, "GET", "editor")
   expect((await empty.json()).result).toEqual({ items: [], page: 3, hasNextPage: false })
 
-  const exact = await request(endpoint + "/search?q=form-055", "GET", "editor")
-  expect((await exact.json()).result.items).toEqual([expect.objectContaining({ alias: "form-055" })])
+  const exact = await request(`${endpoint}/search?q=form-055`, "GET", "editor")
+  expect((await exact.json()).result.items).toEqual([
+    expect.objectContaining({ alias: "form-055" }),
+  ])
   for (const query of ["?page=0", "?page=1.5", "?page=1&page=2", "/search", "/search?q=%20"]) {
     expect((await request(endpoint + query, "GET", "editor")).status).toBe(400)
   }
@@ -207,7 +245,9 @@ test("rejects invalid input with the JSON error envelope", async () => {
   expect(response.status).toBe(400)
   expect(await response.json()).toEqual({
     errorMessages: ["Informe uma URL de destino externa com HTTP ou HTTPS."],
-    messages: [], isSuccess: false, result: null,
+    messages: [],
+    isSuccess: false,
+    result: null,
   })
 })
 

@@ -6,6 +6,6 @@ export interface ShortLinkRepository {
   // Check and insert in one operation. Return false on conflict.
   insert(link: ShortLink): boolean
   // Check the new alias and replace atomically. Preserve the original on conflict.
-  replace(alias: string, link: ShortLink): "updated" | "conflict" | "missing"
+  replace(link: ShortLink, alias: string): "updated" | "conflict" | "missing"
   remove(alias: string): boolean
 }

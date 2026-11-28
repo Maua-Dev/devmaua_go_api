@@ -18,33 +18,71 @@ const original: ShortLink = {
 }
 
 function mockRepository(overrides: Partial<ShortLinkRepository>): ShortLinkRepository {
-  const unexpected = () => { throw new Error("Unexpected repository operation") }
+  const unexpected = () => {
+    throw new Error("Unexpected repository operation")
+  }
   return {
-    find: unexpected, list: unexpected, insert: unexpected,
-    replace: unexpected, remove: unexpected, ...overrides,
+    find: unexpected,
+    list: unexpected,
+    insert: unexpected,
+    replace: unexpected,
+    remove: unexpected,
+    ...overrides,
   }
 }
 
 test("retries generated aliases on collision", () => {
-  const repository = mockRepository({ insert: link => link.alias !== original.alias })
-  const generateAlias = mock(() => "second12").mockReturnValueOnce("first123")
-  const result = createShortLink(
-    repository, generateAlias,
-    { destinationUrl: original.destinationUrl },
-    "author",
+  const insert = mock(() => true)
+  const find = mock((_alias: string): ShortLink | undefined => undefined).mockImplementationOnce(
+    alias => ({ ...original, alias }),
   )
+  const repository = mockRepository({ find, insert })
+  const result = createShortLink({ destinationUrl: original.destinationUrl }, repository, "author")
 
-  expect(result.alias).toBe("second12")
+  expect(result).toMatchObject({ isSuccess: true, code: 201 })
+  if (!result.isSuccess) throw new Error(result.message)
+  expect(find).toHaveBeenCalledTimes(2)
+  expect(find.mock.calls[1]).toEqual([result.value.alias])
+  expect(insert).toHaveBeenCalledTimes(1)
+  expect(insert).toHaveBeenCalledWith(result.value)
+})
+
+test("rejects an occupied manual alias before inserting", () => {
+  const repository = mockRepository({ find: () => original })
+
+  expect(
+    createShortLink(
+      { alias: original.alias, destinationUrl: original.destinationUrl },
+      repository,
+      "author",
+    ),
+  ).toMatchObject({ isSuccess: false, code: 409, message: "Este alias já está em uso." })
+})
+
+test("stops after three occupied generated aliases", () => {
+  const find = mock((alias: string) => ({ ...original, alias }))
+  const repository = mockRepository({ find })
+
+  expect(
+    createShortLink({ destinationUrl: original.destinationUrl }, repository, "author"),
+  ).toMatchObject({
+    isSuccess: false,
+    code: 503,
+    message: "Não foi possível gerar um alias disponível. Tente novamente.",
+  })
+  expect(find).toHaveBeenCalledTimes(3)
 })
 
 test("preserves audit fields on a no-op update", () => {
   const repository = mockRepository({ find: () => original })
   const result = updateShortLink(
+    { destinationUrl: original.destinationUrl },
     repository,
-    original.alias, { destinationUrl: original.destinationUrl }, "editor",
+    original.alias,
+    "editor",
   )
 
-  expect(result).toEqual(original)
+  expect(result.value).toEqual(original)
 })
 
 test("uses creation time and alias to break ties in update time", () => {
@@ -54,20 +92,33 @@ test("uses creation time and alias to break ties in update time", () => {
     { ...original, alias: "bbb", createdAt: secondTime, updatedAt: secondTime },
   ]
   const repository = mockRepository({ list: () => links })
-  expect(listShortLinks(repository, { page: 1 }).items.map(link => link.alias)).toEqual(["bbb", "ccc", "aaa"])
+  expect(listShortLinks({ page: 1 }, repository).value?.items.map(link => link.alias)).toEqual([
+    "bbb",
+    "ccc",
+    "aaa",
+  ])
 })
 
 test("paginates at the 100-item boundary and returns an empty page past the end", () => {
   const links = Array.from({ length: 101 }, (_, index) => ({
-    ...original, alias: `form-${String(index).padStart(3, "0")}`,
+    ...original,
+    alias: `form-${String(index).padStart(3, "0")}`,
   }))
   const repository = mockRepository({ list: () => links })
 
-  expect(listShortLinks(repository, { page: 1 })).toEqual({
-    page: 1, items: links.slice(0, 100), hasNextPage: true,
+  expect(listShortLinks({ page: 1 }, repository).value).toEqual({
+    page: 1,
+    items: links.slice(0, 100),
+    hasNextPage: true,
   })
-  expect(listShortLinks(repository, { page: 2 })).toEqual({
-    page: 2, items: [links[100]], hasNextPage: false,
+  expect(listShortLinks({ page: 2 }, repository).value).toEqual({
+    page: 2,
+    items: [links[100]],
+    hasNextPage: false,
   })
-  expect(listShortLinks(repository, { page: 3 })).toEqual({ page: 3, items: [], hasNextPage: false })
+  expect(listShortLinks({ page: 3 }, repository).value).toEqual({
+    page: 3,
+    items: [],
+    hasNextPage: false,
+  })
 })

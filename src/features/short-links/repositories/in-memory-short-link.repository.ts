@@ -18,10 +18,12 @@ export class InMemoryShortLinkRepository implements ShortLinkRepository {
     return true
   }
 
-  replace(alias: string, link: ShortLink): "updated" | "conflict" | "missing" {
+  replace(link: ShortLink, alias: string): "updated" | "conflict" | "missing" {
     if (!this.links.has(alias)) return "missing"
-    if (alias !== link.alias && this.links.has(link.alias)) return "conflict"
-    this.links.delete(alias)
+    if (alias !== link.alias) {
+      if (this.links.has(link.alias)) return "conflict"
+      this.links.delete(alias)
+    }
     this.links.set(link.alias, link)
     return "updated"
   }

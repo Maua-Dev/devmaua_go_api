@@ -31,13 +31,9 @@ const handleError: ErrorRequestHandler = (error: unknown, _request, response, ne
   }
 }
 
-export function createApp(
-  repository: ShortLinkRepository,
-  tokenVerifier: TokenVerifier,
-  generateAlias: () => string,
-): Express {
+export function createApp(repository: ShortLinkRepository, tokenVerifier: TokenVerifier): Express {
   const app = express()
-  app.use("/api/links", shortLinkRoutes(repository, tokenVerifier, generateAlias))
+  app.use("/api/links", shortLinkRoutes(repository, tokenVerifier))
   app.use(shortLinkRedirect(repository))
   app.use((_request, response) => {
     response.status(404).json(failure("Rota não encontrada."))

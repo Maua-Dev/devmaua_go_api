@@ -1,4 +1,5 @@
 # devmaua_go_api
+
 Dev. Community Mauá Shortlinks API
 
 ## Executar localmente
@@ -16,3 +17,6 @@ quando o processo reinicia.
 Rode `bun run typecheck` para verificar os tipos e `bun test` para executar
 os testes. Os testes HTTP usam uma porta local dinâmica e um verificador de
 token simulado.
+
+Rode `bun run lint` para verificar o código com Biome e `bun run format:check`
+para conferir a formatação com Prettier. Use `bun run format` para formatar.

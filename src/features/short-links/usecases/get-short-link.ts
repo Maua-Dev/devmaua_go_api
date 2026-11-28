@@ -1,9 +1,9 @@
 import type { ShortLinkRepository } from "@/features/short-links/interfaces/short-link-repository"
 import type { ShortLink } from "@/features/short-links/models/short-link"
-import { HttpError } from "@/shared/http/http-error"
+import { Output } from "@/shared/dtos/output"
 
-export function getShortLink(repository: ShortLinkRepository, alias: string): ShortLink {
+export function getShortLink(repository: ShortLinkRepository, alias: string): Output<ShortLink> {
   const link = repository.find(alias)
-  if (!link) throw new HttpError(404, "Link curto não encontrado.")
-  return link
+  if (!link) return Output.failed(404, "Link curto não encontrado.")
+  return Output.succeeded(link)
 }

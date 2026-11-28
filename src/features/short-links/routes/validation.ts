@@ -10,15 +10,27 @@ function fields(body: unknown): Record<string, unknown> {
 }
 
 function alias(value: unknown): string {
-  if (typeof value !== "string" || value.length < 3 || value.length > 64 ||
-      !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)) {
-    throw new HttpError(400, "Alias inválido. Use de 3 a 64 letras minúsculas ou dígitos, com hífens entre eles.")
+  if (
+    typeof value !== "string" ||
+    value.length < 3 ||
+    value.length > 64 ||
+    !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)
+  ) {
+    throw new HttpError(
+      400,
+      "Alias inválido. Use de 3 a 64 letras minúsculas ou dígitos, com hífens entre eles.",
+    )
   }
   return value
 }
 
 function destinationUrl(value: unknown): string {
-  if (typeof value === "string" && /^https?:\/\/[^/\\]/i.test(value) && !/[\s\u0000-\u001f\u007f\\]/.test(value)) {
+  if (
+    typeof value === "string" &&
+    /^https?:\/\/[^/\\]/i.test(value) &&
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: A URL deve rejeitar caracteres de controle.
+    !/[\s\u0000-\u001f\u007f\\]/.test(value)
+  ) {
     const url = URL.parse(value)
     if (url && url.hostname.replace(/\.$/, "") !== "go.devmaua.com") {
       return /^[\x21-\x7e]+$/.test(value) ? value : url.href
@@ -47,7 +59,8 @@ export function parseUpdateRequest(body: unknown): UpdateShortLinkRequest {
   const input = fields(body)
   const request: UpdateShortLinkRequest = {}
   if (Object.hasOwn(input, "alias")) request.alias = alias(input.alias)
-  if (Object.hasOwn(input, "destinationUrl")) request.destinationUrl = destinationUrl(input.destinationUrl)
+  if (Object.hasOwn(input, "destinationUrl"))
+    request.destinationUrl = destinationUrl(input.destinationUrl)
   if (Object.hasOwn(input, "description")) {
     request.description = input.description === null ? null : description(input.description)
   }
@@ -65,6 +78,7 @@ export function parsePage(value: unknown): number {
 }
 
 export function parseSearchQuery(value: unknown): string {
-  if (typeof value === "string" && value.trim()) return value.trim().toLowerCase()
-  throw new HttpError(400, "Informe um termo de busca.")
+  const query = typeof value === "string" ? value.trim() : ""
+  if (!query) throw new HttpError(400, "Informe um termo de busca.")
+  return query.toLowerCase()
 }

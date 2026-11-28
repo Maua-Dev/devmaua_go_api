@@ -5,7 +5,10 @@ export class CognitoTokenVerifier implements TokenVerifier {
   private readonly issuer: string
   private readonly keys: ReturnType<typeof createRemoteJWKSet>
 
-  constructor(userPoolId: string, private readonly clientId: string) {
+  constructor(
+    userPoolId: string,
+    private readonly clientId: string,
+  ) {
     const match = /^([a-z0-9-]+)_[a-zA-Z0-9]+$/.exec(userPoolId)
     if (!match || !clientId.trim()) throw new Error("Configuração do Cognito inválida.")
 
