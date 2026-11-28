@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from "bun:test"
+import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test"
 import { createServer, type Server } from "node:http"
 import type { AddressInfo } from "node:net"
 import { createApp } from "@/app"
@@ -10,17 +10,17 @@ let now: number
 
 beforeEach(async () => {
   now = Date.parse("2026-01-01T00:00:00Z")
-  const app = createApp({
-    repository: new InMemoryShortLinkRepository(),
-    clock: () => new Date(now),
-    generateAlias: () => "random12",
-    tokenVerifier: {
+  setSystemTime(now)
+  const app = createApp(
+    new InMemoryShortLinkRepository(),
+    {
       async verify(token) {
         if (token !== "author" && token !== "editor") throw new Error("Invalid token")
         return { sub: token }
       },
     },
-  })
+    () => "random12",
+  )
   server = createServer(app)
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject)
@@ -30,6 +30,7 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
+  setSystemTime()
   if (server?.listening) {
     await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
   }
@@ -104,6 +105,7 @@ test("uses the authenticated subject and server clock for audit metadata", async
   })
 
   now += 1000
+  setSystemTime(now)
   const edited = await request(endpoint + "/form", "PATCH", "editor", {
     description: null, createdBy: "ignored", updatedBy: "ignored",
   })
@@ -115,6 +117,7 @@ test("uses the authenticated subject and server clock for audit metadata", async
   })
 
   now += 1000
+  setSystemTime(now)
   const repeated = await request(endpoint + "/form", "PATCH", "author", { description: null })
   expect(await repeated.json()).toEqual(updated)
   expect((await request(endpoint + "/form", "PATCH", "author", { updatedAt: "ignored" })).status).toBe(400)
@@ -172,6 +175,7 @@ test("paginates after sorting and filtering short links", async () => {
   expect((await create("unrelated")).status).toBe(201)
 
   now += 1000
+  setSystemTime(now)
   await request(endpoint + "/form-100", "PATCH", "editor", { description: "recent" })
   const firstPage = await request(endpoint, "GET", "editor")
   expect(firstPage.status).toBe(200)

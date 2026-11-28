@@ -1,5 +1,7 @@
 import express, { type ErrorRequestHandler, type Express } from "express"
-import { shortLinkRedirect, shortLinkRoutes, type ShortLinkRouteDependencies } from "@/features/short-links/routes/short-link.routes"
+import type { ShortLinkRepository } from "@/features/short-links/interfaces/short-link-repository"
+import type { TokenVerifier } from "@/shared/auth/interfaces/token-verifier"
+import { shortLinkRedirect, shortLinkRoutes } from "@/features/short-links/routes/short-link.routes"
 import { failure } from "@/shared/http/api-response"
 import { HttpError } from "@/shared/http/http-error"
 
@@ -29,10 +31,14 @@ const handleError: ErrorRequestHandler = (error: unknown, _request, response, ne
   }
 }
 
-export function createApp(dependencies: ShortLinkRouteDependencies): Express {
+export function createApp(
+  repository: ShortLinkRepository,
+  tokenVerifier: TokenVerifier,
+  generateAlias: () => string,
+): Express {
   const app = express()
-  app.use("/api/links", shortLinkRoutes(dependencies))
-  app.use(shortLinkRedirect(dependencies.repository))
+  app.use("/api/links", shortLinkRoutes(repository, tokenVerifier, generateAlias))
+  app.use(shortLinkRedirect(repository))
   app.use((_request, response) => {
     response.status(404).json(failure("Rota não encontrada."))
   })

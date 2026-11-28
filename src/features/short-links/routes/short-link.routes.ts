@@ -11,24 +11,22 @@ import { authenticate, type AuthLocals } from "@/shared/auth/authenticate"
 import type { TokenVerifier } from "@/shared/auth/interfaces/token-verifier"
 import { success } from "@/shared/http/api-response"
 
-export type ShortLinkRouteDependencies = {
-  repository: ShortLinkRepository
-  tokenVerifier: TokenVerifier
-  clock: () => Date
-  generateAlias: () => string
-}
-
 type AuthResponse = Response<unknown, AuthLocals>
 
-export function shortLinkRoutes(dependencies: ShortLinkRouteDependencies): Router {
+export function shortLinkRoutes(
+  repository: ShortLinkRepository,
+  tokenVerifier: TokenVerifier,
+  generateAlias: () => string,
+): Router {
   const router = Router()
-  const { repository, tokenVerifier } = dependencies
 
   router.use(authenticate(tokenVerifier))
   router.use(json())
 
   router.post("/", (request: Request, response: AuthResponse) => {
-    const link = createShortLink(dependencies, parseCreateRequest(request.body), response.locals.subject)
+    const link = createShortLink(
+      repository, generateAlias, parseCreateRequest(request.body), response.locals.subject,
+    )
     response.status(201).json(success(link))
   })
 
@@ -44,7 +42,7 @@ export function shortLinkRoutes(dependencies: ShortLinkRouteDependencies): Route
 
   router.patch("/:alias", (request: Request<{ alias: string }>, response: AuthResponse) => {
     const link = updateShortLink(
-      dependencies, request.params.alias, parseUpdateRequest(request.body), response.locals.subject,
+      repository, request.params.alias, parseUpdateRequest(request.body), response.locals.subject,
     )
     response.json(success(link))
   })

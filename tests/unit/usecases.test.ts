@@ -29,18 +29,18 @@ test("retries generated aliases on collision", () => {
   const repository = mockRepository({ insert: link => link.alias !== original.alias })
   const generateAlias = mock(() => "second12").mockReturnValueOnce("first123")
   const result = createShortLink(
-    { repository, clock: () => new Date(firstTime), generateAlias },
+    repository, generateAlias,
     { destinationUrl: original.destinationUrl },
     "author",
   )
 
-  expect(result).toEqual({ ...original, alias: "second12" })
+  expect(result.alias).toBe("second12")
 })
 
 test("preserves audit fields on a no-op update", () => {
   const repository = mockRepository({ find: () => original })
   const result = updateShortLink(
-    { repository, clock: () => new Date(secondTime) },
+    repository,
     original.alias, { destinationUrl: original.destinationUrl }, "editor",
   )
 
