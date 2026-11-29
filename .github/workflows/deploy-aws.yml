@@ -1,0 +1,69 @@
+name: Deploy API na AWS
+
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-api-dev
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    environment: dev
+    env:
+      AWS_REGION: us-east-1
+      STACK_NAME: ShortlinksApiDev
+      HOSTED_ZONE_ID: ${{ vars.HOSTED_ZONE_ID }}
+      COGNITO_USER_POOL_ID: ${{ vars.COGNITO_USER_POOL_ID }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - name: Verificar API e sintetizar stack
+        run: |
+          bun install --frozen-lockfile
+          bun run typecheck
+          bun run lint
+          bun run format:check
+          bun test
+          bun run test:lambda
+          cd iac
+          bun install --frozen-lockfile
+          bun run typecheck
+          bun run synth
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Verificar infraestrutura anterior
+        run: |
+          stacks=$(aws cloudformation list-stacks --output json)
+          if jq -e --arg stack "$STACK_NAME" 'any(.StackSummaries[]; .StackName == $stack and .StackStatus != "DELETE_COMPLETE")' <<< "$stacks" >/dev/null; then
+            exit 0
+          fi
+          tables=$(aws dynamodb list-tables --output json)
+          if jq -e 'any(.StackSummaries[]; .StackStatus != "DELETE_COMPLETE" and (.StackName | test("short[-_ ]?links"; "i")))' <<< "$stacks" >/dev/null ||
+             jq -e 'any(.TableNames[]; test("short[-_ ]?links"; "i"))' <<< "$tables" >/dev/null; then
+            echo "::error::Stack ou tabela anterior do Shortlinks encontrada. Verifique a titularidade e os dados antes do primeiro deploy."
+            exit 1
+          fi
+      - name: Publicar stack da API
+        working-directory: iac
+        run: |
+          : "${HOSTED_ZONE_ID:?Configure HOSTED_ZONE_ID no GitHub Environment dev}"
+          : "${COGNITO_USER_POOL_ID:?Configure COGNITO_USER_POOL_ID no GitHub Environment dev}"
+          bun run synth --quiet
+          bunx --no-install cdk deploy "$STACK_NAME" --app cdk.out --require-approval never \
+            --parameters "HostedZoneId=$HOSTED_ZONE_ID" \
+            --parameters "CognitoUserPoolId=$COGNITO_USER_POOL_ID"

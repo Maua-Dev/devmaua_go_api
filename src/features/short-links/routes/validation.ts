@@ -32,7 +32,7 @@ function destinationUrl(value: unknown): string {
     !/[\s\u0000-\u001f\u007f\\]/.test(value)
   ) {
     const url = URL.parse(value)
-    if (url && url.hostname.replace(/\.$/, "") !== "go.devmaua.com") {
+    if (url && !/^go\.(?:dev\.)?devmaua\.com\.?$/.test(url.hostname)) {
       return /^[\x21-\x7e]+$/.test(value) ? value : url.href
     }
   }

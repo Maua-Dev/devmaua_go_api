@@ -34,6 +34,7 @@ test("validates absolute HTTP destinations and rejects the shortlink host", () =
     "https:///example.org",
     "https://GO.DEVMAUA.COM:443/form",
     "https://go.devmaua.com./form",
+    "https://go.dev.devmaua.com/form",
   ]) {
     expect(() => parseCreateRequest({ destinationUrl })).toThrow("URL de destino externa")
   }

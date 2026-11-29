@@ -24,30 +24,46 @@ no ambiente e inicie com `bun run start`. A tabela precisa da chave de partiçã
 e credenciais com acesso à tabela.
 
 Criação, edição e exclusão exigem um access token do app client configurado.
-Use um User Pool exclusivo para membros, pois todos os usuários autenticados
-podem gerenciar qualquer link.
+Em `dev`, o Shortlinks usa o User Pool do Portal Interno. Qualquer conta
+cadastrada nesse pool pode gerenciar links ao entrar pelo app client do Shortlinks.
 
 Listagem e busca leem todas as páginas do DynamoDB antes de ordenar e paginar
 os resultados, preservando a busca por trecho do alias. O custo dessas
 operações cresce com o total de links.
 
-## Deploy no AWS Lambda
+## Deploy AWS em dev
 
-Com AWS SAM CLI configurada e um User Pool e app client existentes, rode
-na raiz do backend:
+O workflow **Deploy API na AWS** publica a branch `dev` em `us-east-1`. No
+GitHub Environment `dev`, restrinja o deploy à branch `dev` e configure:
+
+- `AWS_DEPLOY_ROLE_ARN` com o ARN da role OIDC da conta dev. Restrinja o trust
+  a `aud=sts.amazonaws.com` e `sub=repo:Maua-Dev/devmaua_go_api:environment:dev`.
+- `HOSTED_ZONE_ID` com o ID da zona pública `dev.devmaua.com`, sem o prefixo
+  `/hostedzone/`.
+- `COGNITO_USER_POOL_ID` com o ID do User Pool do Portal Interno em `us-east-1`,
+  associado a `auth.dev.devmaua.com`.
+
+A região precisa do bootstrap padrão do CDK. A role de deploy precisa assumir
+as roles de deploy e publicação de assets do bootstrap e consultar stacks e
+tabelas para a checagem do primeiro deploy. Antes de habilitar o workflow,
+confirme que nenhuma stack SAM ou tabela do Shortlinks precisa ser preservada
+na conta. A checagem automática reconhece recursos pelo nome.
+
+Publique a API antes do painel. A stack cria o app client público e disponibiliza
+`api-origin`, `cognito-origin` e `cognito-client-id` sob `/shortlinks/dev/` no
+SSM Parameter Store. A tabela DynamoDB é retida em remoções e substituições
+pela stack.
+
+Para sintetizar localmente com Node.js 24:
 
 ```sh
 bun install --frozen-lockfile
 bun run build:lambda
-sam deploy --guided --template-file template.yaml --capabilities CAPABILITY_IAM
+cd iac
+bun install --frozen-lockfile
+bun run typecheck
+bun run synth
 ```
-
-Informe `CognitoUserPoolId` e `CognitoClientId` durante o deploy. O
-`template.yaml` cria a Lambda Node.js 24, a API HTTP e a tabela DynamoDB.
-A tabela é retida se a stack for excluída. A URL fica no output `ApiUrl`.
-Se o SAM perguntar sobre rota sem autorização no API Gateway, confirme para
-permitir os redirecionamentos públicos. O Express exige Cognito nas rotas de
-escrita.
 
 ## Verificações
 

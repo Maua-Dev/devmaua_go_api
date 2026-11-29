@@ -1,22 +1,64 @@
 const assert = require("node:assert/strict")
 const { test } = require("node:test")
 
-test("parses the API Gateway JSON body after token verification", async () => {
-  process.env.STAGE = "LOCAL"
+const panelOrigin = "https://shortlinks.dev.devmaua.com"
+
+// O bundle usa o mesmo estágio local dos demais testes do adaptador Lambda.
+process.env.STAGE = "LOCAL"
+process.env.PANEL_ORIGIN = panelOrigin
+
+function request(
+  method,
+  rawPath,
+  body,
+  headers = { authorization: "Bearer dev-token", "content-type": "application/json" },
+) {
   const { handler } = require("../../dist/lambda.cjs")
-  const response = await handler(
+  return handler(
     {
       version: "2.0",
-      rawPath: "/api/links",
+      rawPath,
       rawQueryString: "",
-      headers: { authorization: "Bearer dev-token", "content-type": "application/json" },
-      requestContext: { http: { method: "POST", sourceIp: "127.0.0.1" } },
-      body: JSON.stringify({ alias: "sample", destinationUrl: "https://example.org" }),
+      headers,
+      requestContext: { http: { method, sourceIp: "127.0.0.1" } },
+      body: body === undefined ? "" : JSON.stringify(body),
       isBase64Encoded: false,
     },
     {},
   )
+}
+
+test("parses the API Gateway JSON body after token verification", async () => {
+  const response = await request("POST", "/api/links", {
+    alias: "sample",
+    destinationUrl: "https://example.org",
+  })
 
   assert.equal(response.statusCode, 201, response.body)
   assert.equal(JSON.parse(response.body).result.alias, "sample")
+})
+
+test("preserves public redirects and panel CORS through API Gateway", async () => {
+  const preflight = await request("OPTIONS", "/api/links", undefined, { origin: panelOrigin })
+  assert.equal(preflight.statusCode, 204)
+  assert.equal(preflight.headers["access-control-allow-origin"], panelOrigin)
+  assert.match(preflight.headers["access-control-allow-headers"], /Authorization/)
+  const foreignOrigin = await request("OPTIONS", "/api/links", undefined, {
+    origin: "https://example.org",
+  })
+  assert.equal(foreignOrigin.headers["access-control-allow-origin"], undefined)
+  assert.equal((await request("POST", "/api/links", undefined, {})).statusCode, 401)
+
+  const missing = await request("GET", "/portal")
+  assert.equal(missing.statusCode, 404)
+  assert.deepEqual(JSON.parse(missing.body).errorMessages, ["Link curto não encontrado"])
+
+  const destinationUrl = "https://example.org"
+  const created = await request("POST", "/api/links", { alias: "portal", destinationUrl })
+  assert.equal(created.statusCode, 201, created.body)
+  const redirect = await request("GET", "/portal", undefined, { origin: panelOrigin })
+  assert.equal(redirect.statusCode, 302)
+  assert.equal(redirect.headers.location, destinationUrl)
+  assert.equal(redirect.headers["cache-control"], "no-store")
+  assert.equal(redirect.headers["access-control-allow-origin"], undefined)
 })
