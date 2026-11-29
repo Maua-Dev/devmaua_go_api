@@ -68,6 +68,7 @@ test("redirects publicly without a body or cache and follows destination edits",
   expect(redirect.headers.get("location")).toBe(destinationUrl)
   expect(redirect.headers.get("cache-control")).toBe("no-store")
   expect(await redirect.text()).toBe("")
+  expect((await request("/form/")).headers.get("location")).toBe(destinationUrl)
 
   expect(
     (
@@ -84,6 +85,8 @@ test("requires a valid access token to create, update, or delete short links", a
     ["POST", "/api/links"],
     ["PATCH", "/api/links/form"],
     ["DELETE", "/api/links/form"],
+    ["PATCH", "/api/links/form%2F2027"],
+    ["DELETE", "/api/links/form%2F2027"],
   ]
   for (const [method, path] of routes) {
     for (const token of [undefined, "invalid"]) {
@@ -197,6 +200,103 @@ test("generates an eight-character alias and defaults the description to null", 
     description: null,
     destinationUrl,
   })
+})
+
+test("manages complete aliases independently of their prefixes", async () => {
+  const alias = "form/2027"
+  const nested = "form/2027/api"
+  const nestedDestination = "https://example.org/nested"
+  const editedDestination = "https://example.org/edited"
+  const endpoint = (alias: string) => `/api/links/${encodeURIComponent(alias)}`
+  expect((await create("form")).status).toBe(201)
+  expect((await create(alias, nestedDestination)).status).toBe(201)
+  expect((await request("/form")).headers.get("location")).toBe(destinationUrl)
+  expect((await request(`/${alias}?source=test`)).headers.get("location")).toBe(nestedDestination)
+  for (const path of ["/form%2F2027", "/form%2f2027", "/form/2027/"]) {
+    expect((await request(path)).status).toBe(404)
+  }
+
+  const search = await request("/api/links/search?q=form%2F2027")
+  expect(search.status).toBe(200)
+  expect((await search.json()).result.items).toEqual([expect.objectContaining({ alias })])
+
+  const conflict = await request(endpoint("form"), "PATCH", "editor", {
+    alias,
+    destinationUrl: editedDestination,
+  })
+  expect(conflict.status).toBe(409)
+  expect((await request("/form")).headers.get("location")).toBe(destinationUrl)
+  expect((await request(`/${alias}`)).headers.get("location")).toBe(nestedDestination)
+
+  const edited = await request(endpoint(alias), "PATCH", "editor", {
+    destinationUrl: editedDestination,
+    description: "Novo destino",
+  })
+  expect(edited.status).toBe(200)
+  expect((await edited.json()).result).toMatchObject({
+    alias,
+    destinationUrl: editedDestination,
+    description: "Novo destino",
+  })
+  expect((await request(`/${alias}`)).headers.get("location")).toBe(editedDestination)
+
+  expect((await request(endpoint("form"), "PATCH", "editor", { alias: nested })).status).toBe(200)
+  expect((await request("/form")).status).toBe(404)
+  expect((await request(`/${nested}`)).headers.get("location")).toBe(destinationUrl)
+  expect((await request(endpoint(nested), "PATCH", "editor", { alias: "form" })).status).toBe(200)
+  expect((await create(nested, nestedDestination)).status).toBe(201)
+
+  expect((await request(endpoint(alias), "DELETE", "editor")).status).toBe(204)
+  expect((await request(`/${alias}`)).status).toBe(404)
+  expect((await request("/form")).headers.get("location")).toBe(destinationUrl)
+  expect((await request(`/${nested}`)).headers.get("location")).toBe(nestedDestination)
+  expect((await create(alias)).status).toBe(201)
+})
+
+test("validates the same manual alias rules on creation and editing", async () => {
+  expect((await create("initial")).status).toBe(201)
+  const two = "a/b"
+  const three = "a/b-c/api"
+  const max = `a/${"b".repeat(62)}`
+  for (const alias of [two, three, max, "ps/2027-1"]) {
+    expect((await create(alias)).status).toBe(201)
+  }
+  let current = "initial"
+  for (const alias of ["a/c", "a/c-d/api", `a/${"c".repeat(62)}`]) {
+    const response = await request(`/api/links/${encodeURIComponent(current)}`, "PATCH", "editor", {
+      alias,
+    })
+    expect(response.status).toBe(200)
+    expect((await response.json()).result.alias).toBe(alias)
+    current = alias
+  }
+  for (const alias of [
+    "ab",
+    `${max}b`,
+    "/abc",
+    "abc/",
+    "a//b",
+    "a/../b",
+    "a/./b",
+    "a/B",
+    "a/b--c",
+    "a/b%2Fc",
+    "api",
+    "api/abc",
+    "apis",
+  ]) {
+    for (const response of [
+      await create(alias),
+      await request(`/api/links/${encodeURIComponent(current)}`, "PATCH", "editor", { alias }),
+    ]) {
+      expect(response.status).toBe(400)
+      expect((await response.json()).errorMessages).toEqual([
+        expect.stringMatching(
+          alias.startsWith("api") ? /prefixo api é reservado/ : /Alias inválido/,
+        ),
+      ])
+    }
+  }
 })
 
 test("lists and searches publicly with sorting and pagination", async () => {

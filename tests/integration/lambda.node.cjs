@@ -38,6 +38,32 @@ test("parses the API Gateway JSON body after token verification", async () => {
   assert.equal(JSON.parse(response.body).result.alias, "sample")
 })
 
+test("uses the API Gateway v2 raw path for public and administrative routes", async () => {
+  const alias = "sample/2027/form"
+  const publicPath = `/${alias}`
+  const encodedPath = `/${encodeURIComponent(alias)}`
+  const adminPath = `/api/links${encodedPath}`
+  const created = await request("POST", "/api/links", {
+    alias,
+    destinationUrl: "https://example.org",
+  })
+  assert.equal(created.statusCode, 201, created.body)
+
+  const destinationUrl = "https://example.org/edited"
+  const edited = await request("PATCH", adminPath, { destinationUrl })
+  assert.equal(edited.statusCode, 200, edited.body)
+  assert.equal(JSON.parse(edited.body).result.alias, alias)
+
+  const redirect = await request("GET", publicPath)
+  assert.equal(redirect.statusCode, 302)
+  assert.equal(redirect.headers.location, destinationUrl)
+  assert.equal((await request("GET", encodedPath)).statusCode, 404)
+
+  const deleted = await request("DELETE", adminPath)
+  assert.equal(deleted.statusCode, 204, deleted.body)
+  assert.equal((await request("GET", publicPath)).statusCode, 404)
+})
+
 test("preserves public redirects and panel CORS through API Gateway", async () => {
   const preflight = await request("OPTIONS", "/api/links", undefined, { origin: panelOrigin })
   assert.equal(preflight.statusCode, 204)

@@ -14,12 +14,15 @@ function alias(value: unknown): string {
     typeof value !== "string" ||
     value.length < 3 ||
     value.length > 64 ||
-    !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)
+    !/^[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*$/.test(value)
   ) {
     throw new HttpError(
       400,
-      "Alias inválido. Use de 3 a 64 letras minúsculas ou dígitos, com hífens entre eles",
+      "Alias inválido. Use de 3 a 64 caracteres, com letras minúsculas ou dígitos, hífens entre grupos e barras entre segmentos",
     )
+  }
+  if (value.startsWith("api")) {
+    throw new HttpError(400, "Alias inválido. O prefixo api é reservado")
   }
   return value
 }

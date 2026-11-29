@@ -76,8 +76,13 @@ export function shortLinkRoutes(
 
 export function shortLinkRedirect(repository: ShortLinkRepository): Router {
   const router = Router()
-  router.get("/:alias", async (request, response) => {
-    const output = await getShortLink(repository, request.params.alias)
+  const paths = [/^\/(?!api(?:\/|$))([^/]+)\/?$/i, /^\/(?!api\/)([^/]+(?:\/[^/]+)+)$/i]
+  router.get(paths, async (request, response, next) => {
+    if (/%2f/i.test(request.path)) {
+      next()
+      return
+    }
+    const output = await getShortLink(repository, request.params[0])
     if (!output.isSuccess) {
       sendOutput(output, response)
       return
