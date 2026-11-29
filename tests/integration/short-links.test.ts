@@ -258,7 +258,7 @@ test("validates the same manual alias rules on creation and editing", async () =
   const two = "a/b"
   const three = "a/b-c/api"
   const max = `a/${"b".repeat(62)}`
-  for (const alias of [two, three, max, "ps/2027-1"]) {
+  for (const alias of [two, three, max, "ps/2027-1", "psel/2027-1"]) {
     expect((await create(alias)).status).toBe(201)
   }
   let current = "initial"
