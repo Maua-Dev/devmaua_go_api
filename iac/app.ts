@@ -11,14 +11,22 @@ import { ARecord, HostedZone, RecordTarget } from "aws-cdk-lib/aws-route53"
 import { ApiGatewayv2DomainProperties } from "aws-cdk-lib/aws-route53-targets"
 import { StringParameter } from "aws-cdk-lib/aws-ssm"
 
-const stack = new Stack(new App(), "ShortlinksApiDev", {
+const stage = process.env.SHORTLINKS_STAGE ?? "dev"
+if (stage !== "dev" && stage !== "prod") {
+  throw new Error("SHORTLINKS_STAGE deve ser dev ou prod")
+}
+
+const stack = new Stack(new App(), stage === "prod" ? "ShortlinksApiProd" : "ShortlinksApiDev", {
   env: { account: process.env.CDK_DEFAULT_ACCOUNT, region: "us-east-1" },
 })
-const zoneName = "dev.devmaua.com"
+const zoneName = stage === "prod" ? "devmaua.com" : "dev.devmaua.com"
 const apiHost = `go.${zoneName}`
 const apiOrigin = `https://${apiHost}`
 const panelOrigin = `https://shortlinks.${zoneName}`
-const cognitoOrigin = `https://auth.${zoneName}`
+const cognitoOrigin = process.env.COGNITO_ORIGIN || `https://auth.${zoneName}`
+if (!/^https:\/\/[a-z0-9.-]+$/i.test(cognitoOrigin)) {
+  throw new Error("COGNITO_ORIGIN deve ser uma origem HTTPS sem barra final")
+}
 const zoneId = new CfnParameter(stack, "HostedZoneId", {
   allowedPattern: "Z[A-Z0-9]+",
 })
@@ -31,7 +39,7 @@ const zone = HostedZone.fromHostedZoneAttributes(stack, "DevZone", {
 })
 const client = new CfnUserPoolClient(stack, "ShortlinksClient", {
   userPoolId: poolId.valueAsString,
-  clientName: "Shortlinks dev",
+  clientName: `Shortlinks ${stage}`,
   generateSecret: false,
   allowedOAuthFlowsUserPoolClient: true,
   allowedOAuthFlows: ["code"],
@@ -89,7 +97,7 @@ for (const [name, value] of Object.entries({
   "cognito-client-id": client.ref,
 })) {
   new StringParameter(stack, name, {
-    parameterName: `/shortlinks/dev/${name}`,
+    parameterName: `/shortlinks/${stage}/${name}`,
     stringValue: value,
   })
 }

@@ -31,7 +31,7 @@ Listagem e busca leem todas as páginas do DynamoDB antes de ordenar e paginar
 os resultados, preservando a busca por trecho do alias. O custo dessas
 operações cresce com o total de links.
 
-## Deploy AWS em dev
+## Deploy na AWS
 
 O workflow **Deploy API na AWS** publica a branch `dev` em `us-east-1`. No
 GitHub Environment `dev`, restrinja o deploy à branch `dev` e configure:
@@ -64,6 +64,26 @@ bun install --frozen-lockfile
 bun run typecheck
 bun run synth
 ```
+
+### Produção
+
+No GitHub Environment `prod`, restrinja o deploy à branch `prod`. Use
+`HOSTED_ZONE_ID` da zona pública `devmaua.com` e `AWS_DEPLOY_ROLE_ARN` com a
+role OIDC de produção. No trust da role, use o mesmo padrão de `dev` com
+`environment:prod`.
+
+Configure `COGNITO_USER_POOL_ID` com o User Pool do Portal Interno de produção.
+A origem padrão de login é `https://auth.devmaua.com`. Se o pool usar outra
+origem, configure `COGNITO_ORIGIN` no GitHub Environment `prod`.
+
+Antes do primeiro deploy, confirme quem atende `go.devmaua.com` e onde estão
+os aliases atuais. Se houver infraestrutura ativa, planeje migração dos
+aliases e troca de DNS. A proteção do primeiro deploy também bloqueia uma
+conta que já tenha stacks ou tabelas Shortlinks de `dev`.
+
+Execute **Deploy API na AWS** manualmente na branch `prod`. O CDK cria
+`ShortlinksApiProd` e publica os parâmetros sob `/shortlinks/prod/`. Para
+sintetizar localmente, rode `SHORTLINKS_STAGE=prod bun run synth` em `iac/`.
 
 ## Verificações
 
