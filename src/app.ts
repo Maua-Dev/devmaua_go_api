@@ -39,6 +39,26 @@ const handleError: ErrorRequestHandler = (error: unknown, _request, response, ne
 
 export function createApp(repository: ShortLinkRepository, tokenVerifier: TokenVerifier): Express {
   const app = express()
+  const panelOrigin = process.env.PANEL_ORIGIN?.trim()
+  if (panelOrigin) {
+    app.use("/api/links", (request, response, next) => {
+      response.vary("Origin")
+      if (request.get("Origin") !== panelOrigin) {
+        next()
+        return
+      }
+      response.set("Access-Control-Allow-Origin", panelOrigin)
+      if (request.method === "OPTIONS") {
+        response
+          .set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
+          .set("Access-Control-Allow-Headers", "Authorization, Content-Type")
+          .status(204)
+          .end()
+        return
+      }
+      next()
+    })
+  }
   app.use("/api/links", shortLinkRoutes(repository, tokenVerifier))
   app.use(shortLinkRedirect(repository))
   app.use((_request, response) => {
