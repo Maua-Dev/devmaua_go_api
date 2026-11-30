@@ -1,5 +1,5 @@
 export type CreateShortLinkRequest = {
-  alias?: string
+  alias: string
   destinationUrl: string
   description?: string
 }

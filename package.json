@@ -16,7 +16,6 @@
     "@aws-sdk/client-dynamodb": "^3.1179.0",
     "@aws-sdk/lib-dynamodb": "^3.1179.0",
     "express": "^5.1.0",
-    "jose": "^6.2.3",
     "serverless-http": "^4.0.0"
   },
   "devDependencies": {

@@ -4,10 +4,7 @@ import express, { type ErrorRequestHandler, type Express } from "express"
 import type { ShortLinkRepository } from "@/features/short-links/interfaces/short-link-repository"
 import { DynamoDbShortLinkRepository } from "@/features/short-links/repositories/dynamodb-short-link.repository"
 import { InMemoryShortLinkRepository } from "@/features/short-links/repositories/in-memory-short-link.repository"
-import type { TokenVerifier } from "@/shared/auth/interfaces/token-verifier"
 import { shortLinkRedirect, shortLinkRoutes } from "@/features/short-links/routes/short-link.routes"
-import { localTokenVerifier } from "@/shared/auth/services/local-token-verifier"
-import { CognitoTokenVerifier } from "@/shared/auth/services/cognito-token-verifier"
 import { failure } from "@/shared/http/api-response"
 import { HttpError } from "@/shared/http/http-error"
 
@@ -37,7 +34,7 @@ const handleError: ErrorRequestHandler = (error: unknown, _request, response, ne
   }
 }
 
-export function createApp(repository: ShortLinkRepository, tokenVerifier: TokenVerifier): Express {
+export function createApp(repository: ShortLinkRepository): Express {
   const app = express()
   const panelOrigin = process.env.PANEL_ORIGIN?.trim()
   if (panelOrigin) {
@@ -59,7 +56,7 @@ export function createApp(repository: ShortLinkRepository, tokenVerifier: TokenV
       next()
     })
   }
-  app.use("/api/links", shortLinkRoutes(repository, tokenVerifier))
+  app.use("/api/links", shortLinkRoutes(repository))
   app.use(shortLinkRedirect(repository))
   app.use((_request, response) => {
     response.status(404).json(failure("Rota não encontrada"))
@@ -70,16 +67,12 @@ export function createApp(repository: ShortLinkRepository, tokenVerifier: TokenV
 
 export function createAppForStage(stage: string | undefined): Express {
   if (stage === "LOCAL") {
-    return createApp(new InMemoryShortLinkRepository(), localTokenVerifier)
+    return createApp(new InMemoryShortLinkRepository())
   }
 
-  const tokenVerifier = new CognitoTokenVerifier(
-    process.env.COGNITO_USER_POOL_ID ?? "",
-    process.env.COGNITO_CLIENT_ID ?? "",
-  )
   const tableName = process.env.DYNAMODB_TABLE_NAME?.trim()
   if (!tableName) throw new Error("Informe DYNAMODB_TABLE_NAME para configurar o DynamoDB")
 
   const client = DynamoDBDocumentClient.from(new DynamoDBClient({}))
-  return createApp(new DynamoDbShortLinkRepository(client, tableName), tokenVerifier)
+  return createApp(new DynamoDbShortLinkRepository(client, tableName))
 }

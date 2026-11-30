@@ -7,12 +7,7 @@ const panelOrigin = "https://shortlinks.dev.devmaua.com"
 process.env.STAGE = "LOCAL"
 process.env.PANEL_ORIGIN = panelOrigin
 
-function request(
-  method,
-  rawPath,
-  body,
-  headers = { authorization: "Bearer dev-token", "content-type": "application/json" },
-) {
+function request(method, rawPath, body, headers = { "content-type": "application/json" }) {
   const { handler } = require("../../dist/lambda.cjs")
   return handler(
     {
@@ -28,7 +23,7 @@ function request(
   )
 }
 
-test("parses the API Gateway JSON body after token verification", async () => {
+test("parses the API Gateway JSON body without authentication", async () => {
   const response = await request("POST", "/api/links", {
     alias: "sample",
     destinationUrl: "https://example.org",
@@ -50,7 +45,7 @@ test("uses the API Gateway v2 raw path for public and administrative routes", as
   assert.equal(created.statusCode, 201, created.body)
 
   const destinationUrl = "https://example.org/edited"
-  const edited = await request("PATCH", adminPath, { destinationUrl })
+  const edited = await request("PATCH", `/api/links${publicPath}`, { destinationUrl })
   assert.equal(edited.statusCode, 200, edited.body)
   assert.equal(JSON.parse(edited.body).result.alias, alias)
 
@@ -73,7 +68,7 @@ test("preserves public redirects and panel CORS through API Gateway", async () =
     origin: "https://example.org",
   })
   assert.equal(foreignOrigin.headers["access-control-allow-origin"], undefined)
-  assert.equal((await request("POST", "/api/links", undefined, {})).statusCode, 401)
+  assert.equal((await request("POST", "/api/links", undefined, {})).statusCode, 400)
 
   const missing = await request("GET", "/portal")
   assert.equal(missing.statusCode, 404)

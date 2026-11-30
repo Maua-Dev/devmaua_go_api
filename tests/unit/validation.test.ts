@@ -1,15 +1,17 @@
 import { expect, test } from "bun:test"
 import { parseCreateRequest } from "@/features/short-links/routes/validation"
 
-test("accepts an external destination with an optional alias and trimmed description", () => {
+test("accepts an external destination with an chosen alias and trimmed description", () => {
   expect(
     parseCreateRequest({
       destinationUrl: "http://example.org/form",
+      alias: "form",
       description: " formulário ",
       createdBy: "ignored",
     }),
   ).toEqual({
     destinationUrl: "http://example.org/form",
+    alias: "form",
     description: "formulário",
   })
 })
@@ -42,10 +44,13 @@ test("validates absolute HTTP destinations and rejects the shortlink host", () =
 
 test("validates description length after trimming", () => {
   const description = "a".repeat(500)
-  expect(parseCreateRequest({ destinationUrl, description: ` ${description} ` }).description).toBe(
-    description,
-  )
+  expect(
+    parseCreateRequest({ alias: "form", destinationUrl, description: ` ${description} ` })
+      .description,
+  ).toBe(description)
   for (const description of ["   ", "a".repeat(501), null, 123]) {
-    expect(() => parseCreateRequest({ destinationUrl, description })).toThrow("1 a 500 caracteres")
+    expect(() => parseCreateRequest({ alias: "form", destinationUrl, description })).toThrow(
+      "1 a 500 caracteres",
+    )
   }
 })
