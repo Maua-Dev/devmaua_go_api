@@ -21,6 +21,11 @@ const availableAlias = {
   ExpressionAttributeNames: { "#alias": "alias" },
 }
 
+function toShortLink(item: Record<string, unknown>): ShortLink {
+  const { alias, destinationUrl, description, createdAt, updatedAt } = item as ShortLink
+  return { alias, destinationUrl, description, createdAt, updatedAt }
+}
+
 export class DynamoDbShortLinkRepository implements ShortLinkRepository {
   constructor(
     private readonly client: DynamoDBDocumentClient,
@@ -31,7 +36,7 @@ export class DynamoDbShortLinkRepository implements ShortLinkRepository {
     const { Item } = await this.client.send(
       new GetCommand({ TableName: this.tableName, Key: { alias }, ConsistentRead: true }),
     )
-    return Item as ShortLink | undefined
+    return Item ? toShortLink(Item) : undefined
   }
 
   async list(): Promise<ShortLink[]> {
@@ -40,7 +45,7 @@ export class DynamoDbShortLinkRepository implements ShortLinkRepository {
       { client: this.client },
       { TableName: this.tableName, ConsistentRead: true },
     )) {
-      for (const item of page.Items ?? []) links.push(item as ShortLink)
+      for (const item of page.Items ?? []) links.push(toShortLink(item))
     }
     return links
   }

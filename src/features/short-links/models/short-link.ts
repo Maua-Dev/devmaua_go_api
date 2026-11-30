@@ -3,7 +3,5 @@ export type ShortLink = {
   readonly destinationUrl: string
   readonly description: string | null
   readonly createdAt: string
-  readonly createdBy: string
   readonly updatedAt: string
-  readonly updatedBy: string
 }

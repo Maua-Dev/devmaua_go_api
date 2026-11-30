@@ -1,6 +1,12 @@
 import { resolve } from "node:path"
 import { App, CfnParameter, Duration, RemovalPolicy, Stack } from "aws-cdk-lib"
-import { DomainName, HttpApi } from "aws-cdk-lib/aws-apigatewayv2"
+import {
+  CfnStage,
+  CorsHttpMethod,
+  DomainName,
+  HttpApi,
+  HttpMethod,
+} from "aws-cdk-lib/aws-apigatewayv2"
 import { HttpLambdaIntegration } from "aws-cdk-lib/aws-apigatewayv2-integrations"
 import { Certificate, CertificateValidation } from "aws-cdk-lib/aws-certificatemanager"
 import { CfnUserPoolClient } from "aws-cdk-lib/aws-cognito"
@@ -54,8 +60,6 @@ const handler = new Function(stack, "ShortLinksFunction", {
   memorySize: 256,
   environment: {
     DYNAMODB_TABLE_NAME: table.tableName,
-    COGNITO_USER_POOL_ID: poolId.valueAsString,
-    COGNITO_CLIENT_ID: client.ref,
     PANEL_ORIGIN: panelOrigin,
   },
 })
@@ -70,11 +74,40 @@ const certificate = new Certificate(stack, "ApiCertificate", {
   validation: CertificateValidation.fromDns(zone),
 })
 const domain = new DomainName(stack, "ApiDomain", { domainName: apiHost, certificate })
-new HttpApi(stack, "ShortLinksApi", {
-  defaultIntegration: new HttpLambdaIntegration("Express", handler),
+const integration = new HttpLambdaIntegration("Express", handler)
+const api = new HttpApi(stack, "ShortLinksApi", {
+  defaultIntegration: integration,
+  corsPreflight: {
+    allowOrigins: [panelOrigin],
+    allowMethods: [
+      CorsHttpMethod.GET,
+      CorsHttpMethod.POST,
+      CorsHttpMethod.PATCH,
+      CorsHttpMethod.DELETE,
+      CorsHttpMethod.OPTIONS,
+    ],
+    allowHeaders: ["Authorization", "Content-Type"],
+  },
   defaultDomainMapping: { domainName: domain },
   disableExecuteApiEndpoint: true,
 })
+const defaultStage = api.defaultStage!.node.defaultChild as CfnStage
+const routeSettings: Record<string, { ThrottlingRateLimit: number; ThrottlingBurstLimit: number }> =
+  {}
+for (const [method, path, rate, burst] of [
+  [HttpMethod.GET, "/api/links", 10, 20],
+  [HttpMethod.GET, "/api/links/search", 10, 20],
+  [HttpMethod.GET, "/{proxy+}", 50, 100],
+  [HttpMethod.POST, "/api/links", 2, 4],
+  [HttpMethod.PATCH, "/api/links/{alias+}", 2, 4],
+  [HttpMethod.DELETE, "/api/links/{alias+}", 2, 4],
+] as const) {
+  const [route] = api.addRoutes({ path, methods: [method], integration })
+  defaultStage.node.addDependency(route)
+  routeSettings[`${method} ${path}`] = { ThrottlingRateLimit: rate, ThrottlingBurstLimit: burst }
+}
+defaultStage.defaultRouteSettings = { throttlingRateLimit: 2, throttlingBurstLimit: 4 }
+defaultStage.addPropertyOverride("RouteSettings", routeSettings)
 new ARecord(stack, "ApiDns", {
   zone,
   recordName: apiHost,

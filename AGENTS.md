@@ -13,8 +13,6 @@ Organize o código por funcionalidade em `src/features/<feature>/`, com um arqui
 - `interfaces/` guarda contratos de dependências, como `short-link-repository.ts`, que exporta `ShortLinkRepository`. Use PascalCase no nome da interface, sem prefixo `I`, e kebab-case no arquivo, sem sufixo `.interface.ts`.
 - `repositories/` guarda implementações do contrato de persistência, como `in-memory-short-link.repository.ts`.
 
-Em `src/shared/auth/`, mantenha o middleware Express em `authenticate.ts`, o contrato `TokenVerifier` em `interfaces/token-verifier.ts` e a implementação Cognito em `services/cognito-token-verifier.ts`.
-
 `src/server.ts` lê o estágio e inicia o servidor. Em `src/app.ts`, `createAppForStage` resolve as dependências padrão e `createApp` recebe as dependências para montar a aplicação Express.
 
-Separe testes em `tests/unit/` e `tests/integration/`. Testes unitários isolam o comportamento com mocks das dependências. Testes de integração exercitam o fluxo HTTP completo com verificador Cognito mockado e repositório em memória isolado por teste.
+Separe testes em `tests/unit/` e `tests/integration/`. Testes unitários isolam o comportamento com mocks das dependências. Testes de integração exercitam o fluxo HTTP completo sem autenticação, com repositório em memória isolado por teste.

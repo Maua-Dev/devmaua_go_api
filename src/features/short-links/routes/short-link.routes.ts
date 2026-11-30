@@ -12,22 +12,15 @@ import { getShortLink } from "@/features/short-links/usecases/get-short-link"
 import { listShortLinks } from "@/features/short-links/usecases/list-short-links"
 import { searchShortLinks } from "@/features/short-links/usecases/search-short-links"
 import { updateShortLink } from "@/features/short-links/usecases/update-short-link"
-import { authenticate, type AuthLocals } from "@/shared/auth/authenticate"
-import type { TokenVerifier } from "@/shared/auth/interfaces/token-verifier"
 import type { Output } from "@/shared/dtos/output"
 import { ApiResponse } from "@/shared/http/api-response"
-
-type AuthResponse = Response<unknown, AuthLocals>
 
 function sendOutput<T>(output: Output<T>, response: Response): void {
   const { status, body } = ApiResponse.from(output)
   response.status(status).json(body)
 }
 
-export function shortLinkRoutes(
-  repository: ShortLinkRepository,
-  tokenVerifier: TokenVerifier,
-): Router {
+export function shortLinkRoutes(repository: ShortLinkRepository): Router {
   const router = Router()
 
   router.get("/", async (request, response) => {
@@ -40,24 +33,18 @@ export function shortLinkRoutes(
     sendOutput(await searchShortLinks({ query, page }, repository), response)
   })
 
-  router.use(authenticate(tokenVerifier))
   router.use(json())
 
-  router.post("/", async (request: Request, response: AuthResponse) => {
-    const output = await createShortLink(
-      parseCreateRequest(request.body),
-      repository,
-      response.locals.subject,
-    )
+  router.post("/", async (request: Request, response: Response) => {
+    const output = await createShortLink(parseCreateRequest(request.body), repository)
     sendOutput(output, response)
   })
 
-  router.patch("/:alias", async (request: Request<{ alias: string }>, response: AuthResponse) => {
+  router.patch("/:alias", async (request: Request<{ alias: string }>, response: Response) => {
     const output = await updateShortLink(
       parseUpdateRequest(request.body),
       repository,
       request.params.alias,
-      response.locals.subject,
     )
     sendOutput(output, response)
   })

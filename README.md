@@ -8,24 +8,17 @@ Instale o [Bun](https://bun.sh/) e rode `bun install`. Crie um `.env` na raiz
 do backend com `STAGE=LOCAL` e inicie com `bun run start`. A API escuta em
 `http://127.0.0.1:3000` por padrão. Use `PORT` para alterar a porta.
 
-No modo local, use `Authorization: Bearer dev-token` para criar, editar ou
-excluir links.
-Listagem, busca e redirecionamento são públicos.
+Todas as operações são públicas. Informe um alias ao criar um link curto.
 
 Os links ficam em memória no modo local e são descartados quando o processo
 reinicia.
 
-## Executar com DynamoDB e Cognito
+## Executar com DynamoDB
 
 Se `STAGE` estiver ausente ou tiver qualquer valor diferente de `LOCAL`,
-configure `DYNAMODB_TABLE_NAME`, `COGNITO_USER_POOL_ID` e `COGNITO_CLIENT_ID`
-no ambiente e inicie com `bun run start`. A tabela precisa da chave de partição
+configure `DYNAMODB_TABLE_NAME` no ambiente e inicie com `bun run start`. A tabela precisa da chave de partição
 `alias` do tipo string. Ao rodar fora do Lambda, configure também `AWS_REGION`
 e credenciais com acesso à tabela.
-
-Criação, edição e exclusão exigem um access token do app client configurado.
-Em `dev`, o Shortlinks usa o User Pool do Portal Interno. Qualquer conta
-cadastrada nesse pool pode gerenciar links ao entrar pelo app client do Shortlinks.
 
 Listagem e busca leem todas as páginas do DynamoDB antes de ordenar e paginar
 os resultados, preservando a busca por trecho do alias. O custo dessas
@@ -51,7 +44,8 @@ na conta. A checagem automática reconhece recursos pelo nome.
 
 Publique a API antes do painel. A stack cria o app client público e disponibiliza
 `api-origin`, `cognito-origin` e `cognito-client-id` sob `/shortlinks/dev/` no
-SSM Parameter Store. A tabela DynamoDB é retida em remoções e substituições
+SSM Parameter Store. Os recursos Cognito atendem ao painel anterior durante a
+transição e devem ser retirados após a validação do novo painel. A tabela DynamoDB é retida em remoções e substituições
 pela stack.
 
 Para sintetizar localmente com Node.js 24:
@@ -68,8 +62,7 @@ bun run synth
 ## Verificações
 
 Rode `bun run typecheck` para verificar os tipos e `bun test` para executar
-os testes. Os testes HTTP usam uma porta local dinâmica e um verificador de
-token simulado.
+os testes. Os testes HTTP usam uma porta local dinâmica.
 
 Com Node.js 24, rode `bun run test:lambda` para testar o bundle da Lambda
 com um evento do API Gateway.

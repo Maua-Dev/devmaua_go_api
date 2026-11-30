@@ -8,7 +8,6 @@ export async function updateShortLink(
   request: UpdateShortLinkRequest,
   repository: ShortLinkRepository,
   alias: string,
-  subject: string,
 ): Promise<Output<ShortLink>> {
   const output = await getShortLink(repository, alias)
   if (!output.isSuccess) return output
@@ -22,8 +21,7 @@ export async function updateShortLink(
   )
     return Output.succeeded(current)
 
-  next.updatedAt = new Date().toISOString()
-  next.updatedBy = subject
+  next.updatedAt = new Date(Math.max(Date.now(), Date.parse(current.updatedAt) + 1)).toISOString()
   const result = await repository.replace(next, current)
   if (result === "conflict") return Output.failed(409, "Este alias já está em uso")
   if (result === "missing") return Output.failed(404, "Link curto não encontrado")

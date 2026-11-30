@@ -52,8 +52,12 @@ function description(value: unknown): string {
 
 export function parseCreateRequest(body: unknown): CreateShortLinkRequest {
   const input = fields(body)
-  const request: CreateShortLinkRequest = { destinationUrl: destinationUrl(input.destinationUrl) }
-  if (Object.hasOwn(input, "alias")) request.alias = alias(input.alias)
+  const destination = destinationUrl(input.destinationUrl)
+  if (!Object.hasOwn(input, "alias")) throw new HttpError(400, "Informe um alias")
+  const request: CreateShortLinkRequest = {
+    alias: alias(input.alias),
+    destinationUrl: destination,
+  }
   if (Object.hasOwn(input, "description")) request.description = description(input.description)
   return request
 }

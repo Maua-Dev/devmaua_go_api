@@ -13,8 +13,6 @@ const original: ShortLink = {
   description: null,
   createdAt: firstTime,
   updatedAt: firstTime,
-  createdBy: "author",
-  updatedBy: "author",
 }
 
 function mockRepository(overrides: Partial<ShortLinkRepository>): ShortLinkRepository {
@@ -31,21 +29,6 @@ function mockRepository(overrides: Partial<ShortLinkRepository>): ShortLinkRepos
   }
 }
 
-test("retries generated aliases on collision", async () => {
-  const insert = mock(async (_link: ShortLink) => true).mockResolvedValueOnce(false)
-  const repository = mockRepository({ insert })
-  const result = await createShortLink(
-    { destinationUrl: original.destinationUrl },
-    repository,
-    "author",
-  )
-
-  expect(result).toMatchObject({ isSuccess: true, code: 201 })
-  if (!result.isSuccess) throw new Error(result.message)
-  expect(insert).toHaveBeenCalledTimes(2)
-  expect(insert.mock.calls[1]).toEqual([result.value])
-})
-
 test("rejects an occupied manual alias", async () => {
   const insert = mock(async () => false)
   const repository = mockRepository({ insert })
@@ -54,33 +37,17 @@ test("rejects an occupied manual alias", async () => {
     await createShortLink(
       { alias: original.alias, destinationUrl: original.destinationUrl },
       repository,
-      "author",
     ),
   ).toMatchObject({ isSuccess: false, code: 409, message: "Este alias já está em uso" })
   expect(insert).toHaveBeenCalledTimes(1)
 })
 
-test("stops after three occupied generated aliases", async () => {
-  const insert = mock(async () => false)
-  const repository = mockRepository({ insert })
-
-  expect(
-    await createShortLink({ destinationUrl: original.destinationUrl }, repository, "author"),
-  ).toMatchObject({
-    isSuccess: false,
-    code: 503,
-    message: "Não foi possível gerar um alias disponível. Tente novamente",
-  })
-  expect(insert).toHaveBeenCalledTimes(3)
-})
-
-test("preserves audit fields on a no-op update", async () => {
+test("preserves dates on a no-op update", async () => {
   const repository = mockRepository({ find: async () => original })
   const result = await updateShortLink(
     { destinationUrl: original.destinationUrl },
     repository,
     original.alias,
-    "editor",
   )
 
   expect(result.value).toEqual(original)
@@ -90,9 +57,7 @@ test("reports a concurrent edit as a conflict", async () => {
   const replace = mock(async () => "changed" as const)
   const repository = mockRepository({ find: async () => original, replace })
 
-  expect(
-    await updateShortLink({ description: "new" }, repository, original.alias, "editor"),
-  ).toMatchObject({
+  expect(await updateShortLink({ description: "new" }, repository, original.alias)).toMatchObject({
     isSuccess: false,
     code: 409,
     message: "O link curto foi alterado. Tente novamente",
