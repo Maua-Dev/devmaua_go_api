@@ -16,9 +16,9 @@ reinicia.
 ## Executar com DynamoDB
 
 Se `STAGE` estiver ausente ou tiver qualquer valor diferente de `LOCAL`,
-configure `DYNAMODB_TABLE_NAME` no ambiente e inicie com `bun run start`. A tabela precisa da chave de partição
-`alias` do tipo string. Ao rodar fora do Lambda, configure também `AWS_REGION`
-e credenciais com acesso à tabela.
+configure `DYNAMODB_TABLE_NAME` no ambiente e inicie com `bun run start`.
+A tabela precisa da chave de partição `alias` do tipo string. Ao rodar fora do
+Lambda, configure também `AWS_REGION` e credenciais com acesso à tabela.
 
 Listagem e busca leem todas as páginas do DynamoDB antes de ordenar e paginar
 os resultados, preservando a busca por trecho do alias. O custo dessas
@@ -33,8 +33,6 @@ GitHub Environment `dev`, restrinja o deploy à branch `dev` e configure:
   a `aud=sts.amazonaws.com` e `sub=repo:Maua-Dev/devmaua_go_api:environment:dev`.
 - `HOSTED_ZONE_ID` com o ID da zona pública `dev.devmaua.com`, sem o prefixo
   `/hostedzone/`.
-- `COGNITO_USER_POOL_ID` com o ID do User Pool do Portal Interno em `us-east-1`,
-  associado a `auth.dev.devmaua.com`.
 
 A região precisa do bootstrap padrão do CDK. A role de deploy precisa assumir
 as roles de deploy e publicação de assets do bootstrap e consultar stacks e
@@ -42,11 +40,14 @@ tabelas para a checagem do primeiro deploy. Antes de habilitar o workflow,
 confirme que nenhuma stack SAM ou tabela do Shortlinks precisa ser preservada
 na conta. A checagem automática reconhece recursos pelo nome.
 
-Publique a API antes do painel. A stack cria o app client público e disponibiliza
-`api-origin`, `cognito-origin` e `cognito-client-id` sob `/shortlinks/dev/` no
-SSM Parameter Store. Os recursos Cognito atendem ao painel anterior durante a
-transição e devem ser retirados após a validação do novo painel. A tabela DynamoDB é retida em remoções e substituições
-pela stack.
+Publique a API antes do painel. A stack disponibiliza `api-origin` sob
+`/shortlinks/dev/` no SSM Parameter Store. A tabela DynamoDB é retida em
+remoções e substituições pela stack.
+
+Os limites iniciais em `dev` são 2 requisições por segundo com rajada de 4
+em cada rota de escrita, 10 com rajada de 20 nas rotas de listagem e busca
+e 50 com rajada de 100 nos redirecionamentos. O API Gateway pode devolver
+`429` quando o limite é atingido.
 
 Para sintetizar localmente com Node.js 24:
 

@@ -9,7 +9,6 @@ import {
 } from "aws-cdk-lib/aws-apigatewayv2"
 import { HttpLambdaIntegration } from "aws-cdk-lib/aws-apigatewayv2-integrations"
 import { Certificate, CertificateValidation } from "aws-cdk-lib/aws-certificatemanager"
-import { CfnUserPoolClient } from "aws-cdk-lib/aws-cognito"
 import { AttributeType, BillingMode, Table } from "aws-cdk-lib/aws-dynamodb"
 import { PolicyStatement } from "aws-cdk-lib/aws-iam"
 import { Code, Function, Runtime } from "aws-cdk-lib/aws-lambda"
@@ -24,28 +23,12 @@ const zoneName = "dev.devmaua.com"
 const apiHost = `go.${zoneName}`
 const apiOrigin = `https://${apiHost}`
 const panelOrigin = `https://shortlinks.${zoneName}`
-const cognitoOrigin = `https://auth.${zoneName}`
 const zoneId = new CfnParameter(stack, "HostedZoneId", {
   allowedPattern: "Z[A-Z0-9]+",
-})
-const poolId = new CfnParameter(stack, "CognitoUserPoolId", {
-  allowedPattern: "us-east-1_[a-zA-Z0-9]+",
 })
 const zone = HostedZone.fromHostedZoneAttributes(stack, "DevZone", {
   hostedZoneId: zoneId.valueAsString,
   zoneName,
-})
-const client = new CfnUserPoolClient(stack, "ShortlinksClient", {
-  userPoolId: poolId.valueAsString,
-  clientName: "Shortlinks dev",
-  generateSecret: false,
-  allowedOAuthFlowsUserPoolClient: true,
-  allowedOAuthFlows: ["code"],
-  allowedOAuthScopes: ["openid"],
-  supportedIdentityProviders: ["COGNITO"],
-  callbackUrLs: [`${panelOrigin}/`],
-  logoutUrLs: [`${panelOrigin}/?saiu=1`],
-  explicitAuthFlows: ["ALLOW_REFRESH_TOKEN_AUTH"],
 })
 const table = new Table(stack, "ShortLinksTable", {
   partitionKey: { name: "alias", type: AttributeType.STRING },
@@ -116,13 +99,7 @@ new ARecord(stack, "ApiDns", {
   ),
 })
 
-for (const [name, value] of Object.entries({
-  "api-origin": apiOrigin,
-  "cognito-origin": cognitoOrigin,
-  "cognito-client-id": client.ref,
-})) {
-  new StringParameter(stack, name, {
-    parameterName: `/shortlinks/dev/${name}`,
-    stringValue: value,
-  })
-}
+new StringParameter(stack, "api-origin", {
+  parameterName: "/shortlinks/dev/api-origin",
+  stringValue: apiOrigin,
+})
