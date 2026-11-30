@@ -45,7 +45,7 @@ test("uses the API Gateway v2 raw path for public and administrative routes", as
   assert.equal(created.statusCode, 201, created.body)
 
   const destinationUrl = "https://example.org/edited"
-  const edited = await request("PATCH", adminPath, { destinationUrl })
+  const edited = await request("PATCH", `/api/links${publicPath}`, { destinationUrl })
   assert.equal(edited.statusCode, 200, edited.body)
   assert.equal(JSON.parse(edited.body).result.alias, alias)
 

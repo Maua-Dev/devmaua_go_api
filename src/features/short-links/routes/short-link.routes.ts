@@ -40,17 +40,18 @@ export function shortLinkRoutes(repository: ShortLinkRepository): Router {
     sendOutput(output, response)
   })
 
-  router.patch("/:alias", async (request: Request<{ alias: string }>, response: Response) => {
+  const aliasPath = /^\/([^/]+(?:\/[^/]+)*)\/?$/
+  router.patch(aliasPath, async (request, response) => {
     const output = await updateShortLink(
       parseUpdateRequest(request.body),
       repository,
-      request.params.alias,
+      request.params[0],
     )
     sendOutput(output, response)
   })
 
-  router.delete("/:alias", async (request, response) => {
-    const output = await deleteShortLink(repository, request.params.alias)
+  router.delete(aliasPath, async (request, response) => {
+    const output = await deleteShortLink(repository, request.params[0])
     if (output.isSuccess) {
       response.status(output.code).end()
     } else {
