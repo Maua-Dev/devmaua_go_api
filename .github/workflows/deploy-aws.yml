@@ -64,8 +64,10 @@ jobs:
         working-directory: iac
         run: |
           : "${HOSTED_ZONE_ID:?Configure HOSTED_ZONE_ID no GitHub Environment $SHORTLINKS_STAGE}"
-          : "${COGNITO_USER_POOL_ID:?Configure COGNITO_USER_POOL_ID no GitHub Environment $SHORTLINKS_STAGE}"
+          parameters=(--parameters "HostedZoneId=$HOSTED_ZONE_ID")
+          if [[ "$SHORTLINKS_STAGE" == prod ]]; then
+            : "${COGNITO_USER_POOL_ID:?Configure COGNITO_USER_POOL_ID no GitHub Environment prod}"
+            parameters+=(--parameters "CognitoUserPoolId=$COGNITO_USER_POOL_ID")
+          fi
           bun run synth --quiet
-          bunx --no-install cdk deploy "$STACK_NAME" --app cdk.out --require-approval never \
-            --parameters "HostedZoneId=$HOSTED_ZONE_ID" \
-            --parameters "CognitoUserPoolId=$COGNITO_USER_POOL_ID"
+          bunx --no-install cdk deploy "$STACK_NAME" --app cdk.out --require-approval never "${parameters[@]}"
