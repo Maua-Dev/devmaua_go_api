@@ -38,6 +38,9 @@ export function createApp(repository: ShortLinkRepository): Express {
   const app = express()
   const panelOrigin = process.env.PANEL_ORIGIN?.trim()
   if (panelOrigin) {
+    app.get(/^\/$/, (_request, response) => {
+      response.status(302).set("Location", panelOrigin).set("Cache-Control", "no-store").end()
+    })
     app.use("/api/links", (request, response, next) => {
       response.vary("Origin")
       if (request.get("Origin") !== panelOrigin) {

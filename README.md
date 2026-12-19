@@ -8,6 +8,9 @@ Instale o [Bun](https://bun.sh/) e rode `bun install`. Crie um `.env` na raiz
 do backend com `STAGE=LOCAL` e inicie com `bun run start`. A API escuta em
 `http://127.0.0.1:3000` por padrão. Use `PORT` para alterar a porta.
 
+Configure `PANEL_ORIGIN` com a origem do painel para que a rota raiz (`/`)
+redirecione para ele com HTTP 302. Sem essa variável, a raiz retorna 404.
+
 Todas as operações são públicas. Informe um alias ao criar um link curto.
 
 Os links ficam em memória no modo local e são descartados quando o processo

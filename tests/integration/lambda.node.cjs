@@ -7,13 +7,19 @@ const panelOrigin = "https://shortlinks.dev.devmaua.com"
 process.env.STAGE = "LOCAL"
 process.env.PANEL_ORIGIN = panelOrigin
 
-function request(method, rawPath, body, headers = { "content-type": "application/json" }) {
+function request(
+  method,
+  rawPath,
+  body,
+  headers = { "content-type": "application/json" },
+  rawQueryString = "",
+) {
   const { handler } = require("../../dist/lambda.cjs")
   return handler(
     {
       version: "2.0",
       rawPath,
-      rawQueryString: "",
+      rawQueryString,
       headers,
       requestContext: { http: { method, sourceIp: "127.0.0.1" } },
       body: body === undefined ? "" : JSON.stringify(body),
@@ -82,4 +88,15 @@ test("preserves public redirects and panel CORS through API Gateway", async () =
   assert.equal(redirect.headers.location, destinationUrl)
   assert.equal(redirect.headers["cache-control"], "no-store")
   assert.equal(redirect.headers["access-control-allow-origin"], undefined)
+})
+
+test("redirects the API root to the panel", async () => {
+  for (const method of ["GET", "HEAD"]) {
+    const redirect = await request(method, "/", undefined, {}, "utm_source=test")
+    assert.equal(redirect.statusCode, 302)
+    assert.equal(redirect.headers.location, panelOrigin)
+    assert.equal(redirect.headers["cache-control"], "no-store")
+    assert.equal(redirect.body, "")
+  }
+  assert.equal((await request("POST", "/")).statusCode, 404)
 })
