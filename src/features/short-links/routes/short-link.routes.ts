@@ -62,7 +62,10 @@ export function shortLinkRoutes(repository: ShortLinkRepository): Router {
   return router
 }
 
-export function shortLinkRedirect(repository: ShortLinkRepository): Router {
+export function shortLinkRedirect(
+  repository: ShortLinkRepository,
+  redirectMissingToPanel: boolean,
+): Router {
   const router = Router()
   const paths = [/^\/(?!api(?:\/|$))([^/]+)\/?$/i, /^\/(?!api\/)([^/]+(?:\/[^/]+)+)$/i]
   router.get(paths, async (request, response, next) => {
@@ -72,6 +75,10 @@ export function shortLinkRedirect(repository: ShortLinkRepository): Router {
     }
     const output = await getShortLink(repository, request.params[0])
     if (!output.isSuccess) {
+      if (redirectMissingToPanel && output.code === 404) {
+        next()
+        return
+      }
       sendOutput(output, response)
       return
     }

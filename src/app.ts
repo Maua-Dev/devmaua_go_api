@@ -57,7 +57,12 @@ export function createApp(repository: ShortLinkRepository): Express {
     })
   }
   app.use("/api/links", shortLinkRoutes(repository))
-  app.use(shortLinkRedirect(repository))
+  app.use(shortLinkRedirect(repository, Boolean(panelOrigin)))
+  if (panelOrigin) {
+    app.get(/^\/(?!api(?:\/|$))/i, (_request, response) => {
+      response.status(302).set("Location", panelOrigin).set("Cache-Control", "no-store").end()
+    })
+  }
   app.use((_request, response) => {
     response.status(404).json(failure("Rota não encontrada"))
   })

@@ -7,13 +7,19 @@ const panelOrigin = "https://shortlinks.dev.devmaua.com"
 process.env.STAGE = "LOCAL"
 process.env.PANEL_ORIGIN = panelOrigin
 
-function request(method, rawPath, body, headers = { "content-type": "application/json" }) {
+function request(
+  method,
+  rawPath,
+  body,
+  headers = { "content-type": "application/json" },
+  rawQueryString = "",
+) {
   const { handler } = require("../../dist/lambda.cjs")
   return handler(
     {
       version: "2.0",
       rawPath,
-      rawQueryString: "",
+      rawQueryString,
       headers,
       requestContext: { http: { method, sourceIp: "127.0.0.1" } },
       body: body === undefined ? "" : JSON.stringify(body),
@@ -52,11 +58,15 @@ test("uses the API Gateway v2 raw path for public and administrative routes", as
   const redirect = await request("GET", publicPath)
   assert.equal(redirect.statusCode, 302)
   assert.equal(redirect.headers.location, destinationUrl)
-  assert.equal((await request("GET", encodedPath)).statusCode, 404)
+  const encoded = await request("GET", encodedPath)
+  assert.equal(encoded.statusCode, 302)
+  assert.equal(encoded.headers.location, panelOrigin)
 
   const deleted = await request("DELETE", adminPath)
   assert.equal(deleted.statusCode, 204, deleted.body)
-  assert.equal((await request("GET", publicPath)).statusCode, 404)
+  const removed = await request("GET", publicPath)
+  assert.equal(removed.statusCode, 302)
+  assert.equal(removed.headers.location, panelOrigin)
 })
 
 test("preserves public redirects and panel CORS through API Gateway", async () => {
@@ -71,8 +81,8 @@ test("preserves public redirects and panel CORS through API Gateway", async () =
   assert.equal((await request("POST", "/api/links", undefined, {})).statusCode, 400)
 
   const missing = await request("GET", "/portal")
-  assert.equal(missing.statusCode, 404)
-  assert.deepEqual(JSON.parse(missing.body).errorMessages, ["Link curto não encontrado"])
+  assert.equal(missing.statusCode, 302)
+  assert.equal(missing.headers.location, panelOrigin)
 
   const destinationUrl = "https://example.org"
   const created = await request("POST", "/api/links", { alias: "portal", destinationUrl })
@@ -82,4 +92,24 @@ test("preserves public redirects and panel CORS through API Gateway", async () =
   assert.equal(redirect.headers.location, destinationUrl)
   assert.equal(redirect.headers["cache-control"], "no-store")
   assert.equal(redirect.headers["access-control-allow-origin"], undefined)
+})
+
+test("redirects the root and missing public paths to the panel", async () => {
+  for (const method of ["GET", "HEAD"]) {
+    for (const path of ["/", "/missing", "/missing/nested", "/missing//nested"]) {
+      const redirect = await request(method, path, undefined, {}, "utm_source=test")
+      assert.equal(redirect.statusCode, 302)
+      assert.equal(redirect.headers.location, panelOrigin)
+      assert.equal(redirect.headers["cache-control"], "no-store")
+      assert.equal(redirect.body, "")
+    }
+  }
+  for (const path of ["/api", "/api/missing", "/API/missing", "/api/links/missing"]) {
+    const missing = await request("GET", path)
+    assert.equal(missing.statusCode, 404)
+    assert.deepEqual(JSON.parse(missing.body).errorMessages, ["Rota não encontrada"])
+  }
+  for (const path of ["/", "/missing"]) {
+    assert.equal((await request("POST", path)).statusCode, 404)
+  }
 })

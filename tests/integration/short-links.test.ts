@@ -11,7 +11,10 @@ let now: number
 beforeEach(async () => {
   now = Date.parse("2026-01-01T00:00:00Z")
   setSystemTime(now)
+  const panelOrigin = process.env.PANEL_ORIGIN
+  delete process.env.PANEL_ORIGIN
   const app = createApp(new InMemoryShortLinkRepository())
+  if (panelOrigin !== undefined) process.env.PANEL_ORIGIN = panelOrigin
   server = createServer(app)
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject)
@@ -45,6 +48,13 @@ const destinationUrl = "https://example.org/form?step=1"
 function create(alias?: string, destination = destinationUrl) {
   return request("/api/links", "POST", { alias, destinationUrl: destination })
 }
+
+test("returns 404 at the root when the panel origin is absent", async () => {
+  const response = await request("/")
+  expect(response.status).toBe(404)
+  expect((await response.json()).errorMessages).toEqual(["Rota não encontrada"])
+  expect((await request("/", "HEAD")).status).toBe(404)
+})
 
 test("redirects publicly without a body or cache and follows destination edits", async () => {
   const missing = await request("/form")
